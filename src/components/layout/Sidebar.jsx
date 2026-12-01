@@ -1,7 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
-  LayoutDashboard,
   CalendarRange,
   FileSpreadsheet,
   FileSignature,
@@ -13,15 +12,6 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-
-const WORKSPACE_ITEMS = [
-  {
-    name: 'Dashboard',
-    path: '/',
-    icon: LayoutDashboard,
-    end: true,
-  },
-];
 
 // Core Business Modules ordered logically along the Works & Contract Lifecycle
 const MODULE_ITEMS = [
@@ -192,17 +182,6 @@ export default function Sidebar({ collapsed, onToggle, onNavigate }) {
           {!collapsed && (
             <div className="px-2.5 pb-1.5">
               <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
-                Overview
-              </span>
-            </div>
-          )}
-          {WORKSPACE_ITEMS.map(renderNavItem)}
-        </div>
-
-        <div className="space-y-0.5">
-          {!collapsed && (
-            <div className="px-2.5 pb-1.5">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
                 ERP Modules
               </span>
             </div>
@@ -218,7 +197,7 @@ export default function Sidebar({ collapsed, onToggle, onNavigate }) {
             <div className="flex items-center gap-2 min-w-0">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 shrink-0" />
               <span className="text-ink-secondary font-medium truncate font-mono">
-                FY {context.activeFY || '2024-2025'}
+                {context.activeFY ? `FY ${context.activeFY}` : 'No Active FY'}
               </span>
             </div>
             <span className="font-mono text-[10px] text-ink-muted shrink-0">Offline Ready</span>
@@ -226,7 +205,7 @@ export default function Sidebar({ collapsed, onToggle, onNavigate }) {
         ) : (
           <div
             className="flex justify-center py-1"
-            title={`Active FY ${context.activeFY || '2024-2025'} • Offline Ready`}
+            title={`${context.activeFY ? `Active FY ${context.activeFY}` : 'No Active FY'} • Offline Ready`}
           >
             <span className="h-2 w-2 rounded-full bg-emerald-600" />
           </div>

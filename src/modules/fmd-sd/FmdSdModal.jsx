@@ -75,9 +75,9 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
         sdAmount: defaultWo?.sdAmount ?? '',
         emdAmount: defaultWo?.emdAmount ?? '',
         instrumentType: 'Bank Guarantee (FDR / BG)',
-        bankName: 'State Bank of India',
-        instrumentReference: 'BG-SBI-' + Math.floor(1000 + Math.random() * 9000),
-        validityDate: '2026-03-31',
+        bankName: '',
+        instrumentReference: '',
+        validityDate: '',
         uploadedDocuments: [],
         releaseOrderNumber: '',
         releaseApprovalDate: '',
@@ -208,7 +208,7 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
             onChange={(e) => setFormData({ ...formData, tenderNumber: e.target.value })}
             required
             error={errors.tenderNumber}
-            placeholder="e.g. TN-2024-892"
+            placeholder="Enter tender number"
           />
 
           <Input
@@ -216,7 +216,7 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
             name="contractorName"
             value={formData.contractorName}
             onChange={(e) => setFormData({ ...formData, contractorName: e.target.value })}
-            placeholder="e.g. M/s Infra Buildcon India Ltd."
+            placeholder="Enter contractor or firm name"
           />
         </div>
 
@@ -227,7 +227,7 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
           onChange={(e) => setFormData({ ...formData, tenderTitle: e.target.value })}
           required
           error={errors.tenderTitle}
-          placeholder="e.g. Construction of High-Level RCC Bridge across Ken Canal"
+          placeholder="Enter tender title or scope of work"
         />
 
         {/* Financial Security Amounts */}
@@ -285,7 +285,7 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
             name="bankName"
             value={formData.bankName}
             onChange={(e) => setFormData({ ...formData, bankName: e.target.value })}
-            placeholder="e.g. State Bank of India"
+            placeholder="Enter issuing bank or branch"
           />
 
           <Input
@@ -293,7 +293,7 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
             name="instrumentReference"
             value={formData.instrumentReference}
             onChange={(e) => setFormData({ ...formData, instrumentReference: e.target.value })}
-            placeholder="e.g. BG-SBI-ND-2024-0994"
+            placeholder="Enter BG / FDR reference number"
           />
         </div>
 
@@ -329,7 +329,7 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
                 onChange={(e) => setFormData({ ...formData, releaseOrderNumber: e.target.value })}
                 required
                 error={errors.releaseOrderNumber}
-                placeholder="e.g. REL-2026-042"
+                placeholder="Enter release order number"
               />
 
               <Input
@@ -349,7 +349,7 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
                 onChange={(e) => setFormData({ ...formData, releaseApprovingAuthority: e.target.value })}
                 required
                 error={errors.releaseApprovingAuthority}
-                placeholder="e.g. Operations Director / Project Manager"
+                placeholder="Enter approving manager / authority name"
               />
             </div>
 
@@ -401,7 +401,7 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
               name="releaseRemarks"
               value={formData.releaseRemarks}
               onChange={(e) => setFormData({ ...formData, releaseRemarks: e.target.value })}
-              placeholder="e.g. Approved vide Release Order No. 421; bank guarantee discharged"
+              placeholder="Enter release clearance notes"
             />
           </div>
         )}

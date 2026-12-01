@@ -141,15 +141,20 @@ export default function Topbar({ onToggleSidebar }) {
             <select
               value={activeFY}
               onChange={(e) => setActiveFY(e.target.value)}
-              className="bg-transparent text-xs font-semibold font-mono tabular-nums text-ink focus:outline-none cursor-pointer max-w-[92px] sm:max-w-none"
-              title="Switch Active Financial Year"
+              disabled={financialYears.length === 0}
+              className="bg-transparent text-xs font-semibold font-mono tabular-nums text-ink focus:outline-none cursor-pointer max-w-[92px] sm:max-w-none disabled:opacity-60 disabled:cursor-not-allowed"
+              title={financialYears.length > 0 ? 'Switch Active Financial Year' : 'Create a Financial Year first'}
               aria-label="Switch Active Financial Year"
             >
-              {financialYears.map((fy) => (
-                <option key={fy.id} value={fy.label}>
-                  {fy.label}{fy.status === 'Active' ? ' (Active)' : ''}
-                </option>
-              ))}
+              {financialYears.length === 0 ? (
+                <option value="">No FY set</option>
+              ) : (
+                financialYears.map((fy) => (
+                  <option key={fy.id} value={fy.label}>
+                    {fy.label}{fy.status === 'Active' ? ' (Active)' : ''}
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
@@ -342,7 +347,9 @@ export default function Topbar({ onToggleSidebar }) {
             </div>
             <div className="py-2.5 flex items-center justify-between gap-4">
               <dt className="text-ink-muted">Active Financial Year</dt>
-              <dd className="font-mono font-semibold text-ink text-right">FY {activeFY}</dd>
+              <dd className="font-mono font-semibold text-ink text-right">
+                {activeFY ? `FY ${activeFY}` : 'Not configured'}
+              </dd>
             </div>
             <div className="py-2.5 flex items-center justify-between gap-4">
               <dt className="text-ink-muted">Active Ledger Records</dt>

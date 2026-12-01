@@ -48,9 +48,9 @@ export const config = {
   clientUrls: CLIENT_URLS,
   fileStorageProvider: FILE_STORAGE_PROVIDER,
   initialAdmin: {
-    email: process.env.INITIAL_ADMIN_EMAIL || 'admin@tenderflow.gov.in',
-    password: process.env.INITIAL_ADMIN_PASSWORD || 'AdminSecurePass@2024',
-    name: process.env.INITIAL_ADMIN_NAME || 'Er. Rajesh Sharma',
+    email: process.env.INITIAL_ADMIN_EMAIL || '',
+    password: process.env.INITIAL_ADMIN_PASSWORD || '',
+    name: process.env.INITIAL_ADMIN_NAME || 'Administrator',
     role: process.env.INITIAL_ADMIN_ROLE || 'Admin',
   },
 };

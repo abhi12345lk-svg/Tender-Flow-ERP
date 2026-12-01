@@ -18,7 +18,7 @@ export default function Breadcrumbs() {
   return (
     <nav className="flex items-center gap-1.5 text-xs text-ink-muted min-w-0" aria-label="Breadcrumb">
       <Link
-        to="/"
+        to="/work-orders"
         className="hover:text-ink transition-colors shrink-0 hidden sm:inline font-medium text-ink-secondary"
       >
         TenderFlow ERP
@@ -27,7 +27,7 @@ export default function Breadcrumbs() {
       {pathnames.length === 0 ? (
         <>
           <ChevronRight className="h-3.5 w-3.5 text-ink-faint shrink-0 hidden sm:block" />
-          <span className="font-semibold text-ink truncate">Dashboard</span>
+          <span className="font-semibold text-ink truncate">Work Orders</span>
         </>
       ) : (
         pathnames.map((segment, index) => {

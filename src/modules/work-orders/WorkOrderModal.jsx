@@ -19,7 +19,7 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
     status: 'Issued',
     emdAmount: '',
     sdAmount: '',
-    financialYear: activeFY || '2024-2025',
+    financialYear: activeFY || '',
     subdivisionId: '',
     subdivisionName: '',
     title: '',
@@ -61,7 +61,7 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
         status: 'Issued',
         emdAmount: '',
         sdAmount: '',
-        financialYear: activeFY || '2024-2025',
+        financialYear: activeFY || financialYears[0]?.label || '',
         subdivisionId: subdivisions[0]?.id || '',
         subdivisionName: subdivisions[0]?.name || '',
         title: '',
@@ -111,6 +111,10 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
       errs.workOrderAmount = 'Please enter a valid Work Order Amount';
     }
 
+    if (!formData.financialYear) {
+      errs.financialYear = 'Please select or create a Financial Year first';
+    }
+
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -154,7 +158,7 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
           <Input
             label="Tender Number"
             name="tenderNumber"
-            placeholder="e.g. TN-2024-892"
+            placeholder="Enter tender number"
             value={formData.tenderNumber}
             onChange={(e) => setFormData({ ...formData, tenderNumber: e.target.value })}
             required
@@ -164,7 +168,7 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
           <Input
             label="Work Order Number"
             name="workOrderNumber"
-            placeholder="e.g. WO-2024-00142"
+            placeholder="Enter work order number"
             value={formData.workOrderNumber}
             onChange={(e) => setFormData({ ...formData, workOrderNumber: e.target.value })}
             required
@@ -177,7 +181,7 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
           <Input
             label="Name of Work / Project Description"
             name="title"
-            placeholder="e.g. Construction of High-Level RCC Bridge across Ken Canal"
+            placeholder="Enter project or scope description"
             value={formData.title}
             onChange={(e) => setFormData({ ...formData, title: e.target.value })}
             helperText="Sanctioned work nomenclature"
@@ -186,7 +190,7 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
           <Input
             label="Contractor / Agency Name"
             name="contractorName"
-            placeholder="e.g. M/s Infra Buildcon India Ltd."
+            placeholder="Enter contractor or vendor name"
             value={formData.contractorName}
             onChange={(e) => setFormData({ ...formData, contractorName: e.target.value })}
             helperText="Awarded firm or registered vendor"
@@ -208,16 +212,16 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
           <Input
             label="TD"
             name="td"
-            placeholder="e.g. TD-TECH-GRADE-A"
+            placeholder="Enter TD code / technical grade"
             value={formData.td}
             onChange={(e) => setFormData({ ...formData, td: e.target.value })}
-            helperText="Preserved field label: TD"
+            helperText="Technical / tender classification"
           />
 
           <Input
             label="Estimate Number"
             name="estimateNumber"
-            placeholder="e.g. EST-2024-CIV-441"
+            placeholder="Enter sanctioned estimate number"
             value={formData.estimateNumber}
             onChange={(e) => setFormData({ ...formData, estimateNumber: e.target.value })}
             helperText="Sanctioned estimate reference"
@@ -242,7 +246,7 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
           <Input
             label="EMD Number"
             name="emdNumber"
-            placeholder="e.g. EMD-SBIN-88912"
+            placeholder="Enter EMD receipt / reference number"
             value={formData.emdNumber}
             onChange={(e) => setFormData({ ...formData, emdNumber: e.target.value })}
             helperText="Earnest Money Deposit reference"
@@ -297,6 +301,9 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
               value: fy.label,
               label: `FY ${fy.label}`,
             }))}
+            placeholder="Select Financial Year"
+            error={errors.financialYear}
+            helperText={financialYears.length === 0 ? 'Create a Financial Year first' : undefined}
             required
           />
 

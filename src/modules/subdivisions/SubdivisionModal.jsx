@@ -72,9 +72,9 @@ export default function SubdivisionModal({ isOpen, onClose, onSave, editingSubdi
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
-          label="Business Unit / Subdivision Name"
+          label="Business Unit Name"
           name="name"
-          placeholder="e.g. Civil Infrastructure Division I"
+          placeholder="Enter business unit name"
           value={formData.name}
           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
           required
@@ -86,7 +86,7 @@ export default function SubdivisionModal({ isOpen, onClose, onSave, editingSubdi
           <Input
             label="Unit Code"
             name="code"
-            placeholder="e.g. UNIT-CIVIL-01"
+            placeholder="e.g. UNIT-01"
             value={formData.code}
             onChange={(e) => setFormData({ ...formData, code: e.target.value })}
             helperText="Unique internal reference code"
@@ -107,7 +107,7 @@ export default function SubdivisionModal({ isOpen, onClose, onSave, editingSubdi
         <Input
           label="Unit Lead / In-Charge"
           name="inCharge"
-          placeholder="e.g. Suresh Verma, Project Manager"
+          placeholder="Enter lead or manager name"
           value={formData.inCharge}
           onChange={(e) => setFormData({ ...formData, inCharge: e.target.value })}
           helperText="Responsible operations lead"
@@ -116,7 +116,7 @@ export default function SubdivisionModal({ isOpen, onClose, onSave, editingSubdi
         <Input
           label="Office Location / Site Campus"
           name="location"
-          placeholder="e.g. Regional Operations Center"
+          placeholder="Enter office or site location"
           value={formData.location}
           onChange={(e) => setFormData({ ...formData, location: e.target.value })}
         />

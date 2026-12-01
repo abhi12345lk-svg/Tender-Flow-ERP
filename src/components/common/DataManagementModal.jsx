@@ -128,19 +128,15 @@ export default function DataManagementModal({ isOpen, onClose }) {
   const handleConfirmReset = async () => {
     try {
       setLoading(true);
-      if (dataService.resetToBaselineDatasets) {
-        await dataService.resetToBaselineDatasets();
-      } else if (dataService.resetToDemoDatasets) {
-        await dataService.resetToDemoDatasets();
-      }
+      await dataService.clearAllLocalData();
       if (refreshLocalData) {
         await refreshLocalData();
       }
       await fetchStats();
       addToast({
         type: 'info',
-        title: 'Default Setup Restored',
-        message: 'Workspace reset with starter Financial Years and Business Units.',
+        title: 'Workspace Cleared',
+        message: 'All records on this device have been cleared.',
       });
     } catch (err) {
       addToast({
@@ -260,9 +256,9 @@ export default function DataManagementModal({ isOpen, onClose }) {
 
             <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h5 className="text-[13px] font-medium text-ink">Reset Starter Data</h5>
+                <h5 className="text-[13px] font-medium text-ink">Clear Workspace Data</h5>
                 <p className="text-xs text-ink-muted mt-0.5">
-                  Reset device storage with default Financial Years and Business Units.
+                  Remove all stored records from this device so you can start completely fresh.
                 </p>
               </div>
               <Button
@@ -271,9 +267,9 @@ export default function DataManagementModal({ isOpen, onClose }) {
                 icon={RotateCcw}
                 onClick={() => setResetConfirmOpen(true)}
                 disabled={loading}
-                className="shrink-0 w-full sm:w-auto text-[#804E0D] hover:bg-[#FCF6E8]"
+                className="shrink-0 w-full sm:w-auto text-[#A61B1B] hover:bg-[#FDF0F0]"
               >
-                Reset Starter Data
+                Clear All Data
               </Button>
             </div>
           </div>
@@ -284,11 +280,11 @@ export default function DataManagementModal({ isOpen, onClose }) {
         isOpen={resetConfirmOpen}
         onClose={() => setResetConfirmOpen(false)}
         onConfirm={handleConfirmReset}
-        title="Reset Starter Data?"
-        message="This clears current workspace records and restores default Financial Years and Business Units. Export a backup first if you want to keep existing records."
-        confirmText="Reset Data"
+        title="Clear All Workspace Data?"
+        message="This permanently removes all saved records on this device. Download a backup file first if you want to keep existing data."
+        confirmText="Clear All Data"
         cancelText="Cancel"
-        variant="warning"
+        variant="danger"
       />
 
       {restoreAnalysis && (

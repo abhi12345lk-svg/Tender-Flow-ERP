@@ -70,7 +70,7 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
           workOrders.find((w) => w.id === initialWorkOrderId || w._id === initialWorkOrderId)) ||
         workOrders[0];
       setFormData({
-        invoiceNumber: `RA-0${Math.floor(1 + Math.random() * 9)}/TF/${new Date().getFullYear()}`,
+        invoiceNumber: '',
         invoiceDate: new Date().toISOString().split('T')[0],
         workOrderId: defaultWo?._id || defaultWo?.id || '',
         workOrderNumber: defaultWo?.workOrderNumber || '',
@@ -258,7 +258,7 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
             onChange={(e) => setFormData({ ...formData, invoiceNumber: e.target.value })}
             required
             error={errors.invoiceNumber}
-            placeholder="e.g. RA-01/TF/2024"
+            placeholder="Enter invoice / bill reference number"
           />
 
           <Input
@@ -504,7 +504,7 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
           <Input
             label="Remarks / Verification Notes"
             name="remarks"
-            placeholder="e.g. Measurement Book Page 42 verified"
+            placeholder="Enter measurement or billing verification notes"
             value={formData.remarks}
             onChange={(e) => setFormData({ ...formData, remarks: e.target.value })}
           />

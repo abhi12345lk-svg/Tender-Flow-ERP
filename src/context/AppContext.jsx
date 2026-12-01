@@ -6,55 +6,8 @@ import { auditService } from '../services/audit/auditService';
 
 const AppContext = createContext(null);
 
-const INITIAL_FINANCIAL_YEARS = [
-  {
-    id: 'fy-2024-25',
-    label: '2024-2025',
-    startDate: '2024-04-01',
-    endDate: '2025-03-31',
-    status: 'Active',
-    description: 'Current Operating Financial Year',
-    isCurrent: true,
-  },
-  {
-    id: 'fy-2025-26',
-    label: '2025-2026',
-    startDate: '2025-04-01',
-    endDate: '2026-03-31',
-    status: 'Upcoming',
-    description: 'Advance Estimates & Sanctioned Works',
-    isCurrent: false,
-  },
-  {
-    id: 'fy-2023-24',
-    label: '2023-2024',
-    startDate: '2023-04-01',
-    endDate: '2024-03-31',
-    status: 'Closed',
-    description: 'Audited & Reconciled Financial Accounts',
-    isCurrent: false,
-  },
-];
-
-const INITIAL_SUBDIVISIONS = [
-  {
-    id: 'sub-01',
-    code: 'DIV-01',
-    name: 'Project Division I (Civil & Infrastructure)',
-    inCharge: 'Division Manager',
-    location: 'Main Operations Center',
-    status: 'Active',
-  },
-  {
-    id: 'sub-02',
-    code: 'DIV-02',
-    name: 'Project Division II (Electrical & MEP)',
-    inCharge: 'Technical Lead',
-    location: 'Site Operations',
-    status: 'Active',
-  },
-];
-
+const INITIAL_FINANCIAL_YEARS = [];
+const INITIAL_SUBDIVISIONS = [];
 const INITIAL_WORK_ORDERS = [];
 const INITIAL_AGREEMENTS = [];
 const INITIAL_BILLING = [];
@@ -81,7 +34,7 @@ const normalizeDoc = (doc) => {
 
 export function AppProvider({ children }) {
   const [financialYears, setFinancialYears] = useState(INITIAL_FINANCIAL_YEARS);
-  const [activeFY, setActiveFY] = useState('2024-2025');
+  const [activeFY, setActiveFY] = useState('');
   const [subdivisions, setSubdivisions] = useState(INITIAL_SUBDIVISIONS);
   const [workOrders, setWorkOrders] = useState(INITIAL_WORK_ORDERS);
   const [agreements, setAgreements] = useState(INITIAL_AGREEMENTS);
@@ -94,14 +47,7 @@ export function AppProvider({ children }) {
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
 
   // Toasts
-  const [toasts, setToasts] = useState([
-    {
-      id: 'step1-init',
-      type: 'info',
-      title: 'Workspace Ready',
-      message: 'Offline storage, reports, and document exports are ready.',
-    },
-  ]);
+  const [toasts, setToasts] = useState([]);
 
   const addToast = ({ type = 'info', title, message, duration = 4000 }) => {
     const id = generateId('toast');
@@ -117,30 +63,18 @@ export function AppProvider({ children }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
-  // 1. Primary Local Storage: Load all datasets from Dexie IndexedDB
+  // 1. Primary Local Storage: Load all datasets from device storage
   const loadLocalDatabase = async () => {
     try {
       setIsLoading(true);
-      await dataService.initLocalStorage({
-        financialYears: INITIAL_FINANCIAL_YEARS,
-        subdivisions: INITIAL_SUBDIVISIONS,
-        workOrders: INITIAL_WORK_ORDERS,
-        agreements: INITIAL_AGREEMENTS,
-        billingList: INITIAL_BILLING,
-        fmdList: INITIAL_FMD_SD,
-      });
+      await dataService.initLocalStorage();
 
       const localData = await dataService.loadAllFromLocal();
-      if (localData.financialYears?.length > 0) {
-        setFinancialYears(localData.financialYears);
-        const current = localData.financialYears.find((f) => f.isCurrent);
-        if (current) setActiveFY(current.label);
-      }
-      if (localData.subdivisions?.length > 0) {
-        setSubdivisions(localData.subdivisions);
-      } else {
-        setSubdivisions(INITIAL_SUBDIVISIONS);
-      }
+      const loadedFys = localData.financialYears || [];
+      setFinancialYears(loadedFys);
+      const current = loadedFys.find((f) => f.isCurrent) || loadedFys[0];
+      setActiveFY(current ? current.label : '');
+      setSubdivisions(localData.subdivisions || []);
       setWorkOrders(localData.workOrders || []);
       setAgreements(localData.agreements || []);
       setBillingList(localData.billingList || []);
@@ -216,10 +150,13 @@ export function AppProvider({ children }) {
     try {
       await dataService.local.financialYears.create(newFy);
     } catch (err) {
-      console.warn('IndexedDB write error:', err.message);
+      console.warn('Device storage write error:', err.message);
     }
 
     setFinancialYears((prev) => [newFy, ...prev]);
+    if (newFy.isCurrent || !activeFY) {
+      setActiveFY(newFy.label);
+    }
     addToast({
       type: 'success',
       title: 'Financial Year Created',

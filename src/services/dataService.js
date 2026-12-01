@@ -32,12 +32,12 @@ export const dataService = {
   },
 
   /**
-   * Prime IndexedDB with clean baseline reference datasets if the local stores are empty.
-   * Automatically clears legacy demo records (wo-01, agr-01, bill-01, fmd-01, and old PWD subdivisions).
+   * Prepare local device storage and remove any legacy sample entries if present.
+   * Never seeds pre-filled demo or starter business records automatically.
    */
   async initLocalStorage(initialDatasets = {}) {
     try {
-      // 1. Purge legacy demo records if present in local IndexedDB
+      // Purge any legacy hardcoded demo records if present in browser storage
       const demoWoIds = ['wo-01', 'wo-02', 'wo-03', 'wo-04'];
       const existingWos = await repositories.workOrders.getAll();
       const hasDemoWos = existingWos.some((w) => demoWoIds.includes(w.id));
@@ -50,16 +50,32 @@ export const dataService = {
         ]);
       }
 
-      // Check if subdivisions has old PWD records and reset to clean divisions
+      const legacySubCodes = ['SD-CIVIL', 'SD-ROADS', 'DIV-01', 'DIV-02'];
+      const legacySubNames = [
+        'Project Division I (Civil & Infrastructure)',
+        'Project Division II (Electrical & MEP)',
+      ];
       const existingSubs = await repositories.subdivisions.getAll();
-      const hasOldPwdSubs = existingSubs.some(
-        (s) => s.code?.startsWith('SD-CIVIL') || s.code?.startsWith('SD-ROADS') || s.inCharge?.includes('A.E.')
-      );
-      if (hasOldPwdSubs) {
+      const hasLegacyDemoSubs =
+        existingSubs.length > 0 &&
+        existingSubs.every(
+          (s) =>
+            legacySubCodes.some((c) => s.code?.startsWith(c)) ||
+            legacySubNames.includes(s.name) ||
+            s.inCharge?.includes('A.E.')
+        );
+      if (hasLegacyDemoSubs) {
         await repositories.subdivisions.clear();
-        if (Array.isArray(initialDatasets.subdivisions) && initialDatasets.subdivisions.length > 0) {
-          await repositories.subdivisions.bulkPut(initialDatasets.subdivisions);
-        }
+      }
+
+      const legacyFyIds = ['fy-2024-25', 'fy-2025-26', 'fy-2023-24'];
+      const existingFys = await repositories.financialYears.getAll();
+      const hasOnlySeededFys =
+        existingFys.length > 0 &&
+        existingFys.every((f) => legacyFyIds.includes(f.id)) &&
+        existingWos.length === 0;
+      if (hasOnlySeededFys) {
+        await repositories.financialYears.clear();
       }
 
       const fyCount = await repositories.financialYears.count();
@@ -72,29 +88,9 @@ export const dataService = {
         await repositories.subdivisions.bulkPut(initialDatasets.subdivisions);
       }
 
-      const woCount = await repositories.workOrders.count();
-      if (woCount === 0 && Array.isArray(initialDatasets.workOrders) && initialDatasets.workOrders.length > 0) {
-        await repositories.workOrders.bulkPut(initialDatasets.workOrders);
-      }
-
-      const agrCount = await repositories.agreements.count();
-      if (agrCount === 0 && Array.isArray(initialDatasets.agreements) && initialDatasets.agreements.length > 0) {
-        await repositories.agreements.bulkPut(initialDatasets.agreements);
-      }
-
-      const billCount = await repositories.billing.count();
-      if (billCount === 0 && Array.isArray(initialDatasets.billingList) && initialDatasets.billingList.length > 0) {
-        await repositories.billing.bulkPut(initialDatasets.billingList);
-      }
-
-      const fmdCount = await repositories.fmdSd.count();
-      if (fmdCount === 0 && Array.isArray(initialDatasets.fmdList) && initialDatasets.fmdList.length > 0) {
-        await repositories.fmdSd.bulkPut(initialDatasets.fmdList);
-      }
-
       return { success: true };
     } catch (err) {
-      console.warn('[DataService] Local IndexedDB priming skipped:', err.message);
+      console.warn('[DataService] Local storage initialization skipped:', err.message);
       return { success: false, error: err.message };
     }
   },
@@ -479,9 +475,9 @@ export const dataService = {
   },
 
   /**
-   * Reset local IndexedDB to official divisional baseline master records
+   * Clear all module records stored on this device
    */
-  async resetToBaselineDatasets(initialDatasets = {}) {
+  async clearAllLocalData() {
     await Promise.all([
       repositories.financialYears.clear(),
       repositories.subdivisions.clear(),
@@ -491,11 +487,18 @@ export const dataService = {
       repositories.fmdSd.clear(),
     ]);
 
-    await this.initLocalStorage(initialDatasets);
     return await this.loadAllFromLocal();
   },
 
-  // Backwards compatibility alias
+  // Backwards-compatible aliases
+  async resetToBaselineDatasets(initialDatasets = {}) {
+    await this.clearAllLocalData();
+    if (Object.keys(initialDatasets).length > 0) {
+      await this.initLocalStorage(initialDatasets);
+    }
+    return await this.loadAllFromLocal();
+  },
+
   async resetToDemoDatasets(initialDatasets = {}) {
     return await this.resetToBaselineDatasets(initialDatasets);
   },

@@ -43,7 +43,7 @@ export default function AgreementPrintPreviewModal({ isOpen, onClose, agreement,
     }
   };
 
-  const stampAmount = Number(agreement.stampDutyAmount) || 15000;
+  const stampAmount = Number(agreement.stampDutyAmount) || 0;
   const woAmount = linkedWo?.workOrderAmount ? Number(linkedWo.workOrderAmount) : 0;
   const sdAmount = linkedWo?.sdAmount ? Number(linkedWo.sdAmount) : Math.round(woAmount * 0.05);
 

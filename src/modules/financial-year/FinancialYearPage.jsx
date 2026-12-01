@@ -242,7 +242,7 @@ export default function FinancialYearPage() {
             </span>
             <div className="mt-1.5 flex items-baseline justify-between gap-2">
               <h2 className="font-mono text-2xl font-semibold tracking-tight text-ink tabular-nums">
-                FY {activeFY}
+                {activeFY ? `FY ${activeFY}` : 'No Active Cycle'}
               </h2>
               {activeFyRecord && <Badge variant={activeFyRecord.status}>{activeFyRecord.status}</Badge>}
             </div>

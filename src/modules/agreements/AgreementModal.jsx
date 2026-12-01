@@ -49,19 +49,19 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
           workOrders.find((w) => w.id === initialWorkOrderId || w._id === initialWorkOrderId)) ||
         workOrders[0];
       setFormData({
-        agreementNumber: `AGR/${new Date().getFullYear()}/${Math.floor(100 + Math.random() * 900)}`,
+        agreementNumber: '',
         workOrderId: defaultWo?._id || defaultWo?.id || '',
         workOrderNumber: defaultWo?.workOrderNumber || '',
         tenderNumber: defaultWo?.tenderNumber || '',
         contractorName: defaultWo?.contractorName || '',
         templateType: 'EPC Turnkey Infrastructure Contract Template',
         agreementDate: new Date().toISOString().split('T')[0],
-        stampDutyNumber: 'E-STAMP-' + new Date().getFullYear() + '-' + Math.floor(100000 + Math.random() * 900000),
-        stampDutyAmount: 15000,
+        stampDutyNumber: '',
+        stampDutyAmount: '',
         status: 'Active',
-        clausesCount: 40,
-        documentTitle: defaultWo ? `Agreement for ${defaultWo.title}` : '',
-        content: `ARTICLES OF AGREEMENT executed between the Client Entity and Contractor for execution of works in accordance with sanctioned specifications, engineering standards, and commercial contract conditions.`,
+        clausesCount: 36,
+        documentTitle: defaultWo ? `Agreement for ${defaultWo.title || defaultWo.workOrderNumber}` : '',
+        content: '',
       });
     }
     setErrors({});
@@ -177,6 +177,7 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
             name="agreementNumber"
             value={formData.agreementNumber}
             onChange={(e) => setFormData({ ...formData, agreementNumber: e.target.value })}
+            placeholder="Enter agreement reference number"
             required
             error={errors.agreementNumber}
             helperText="Legal agreement identifier"
@@ -213,7 +214,7 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
             name="stampDutyNumber"
             value={formData.stampDutyNumber}
             onChange={(e) => setFormData({ ...formData, stampDutyNumber: e.target.value })}
-            placeholder="e.g. E-STAMP-DL24-998812"
+            placeholder="Enter e-stamp certificate number"
           />
 
           <Input
