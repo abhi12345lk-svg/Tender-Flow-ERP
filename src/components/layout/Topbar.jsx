@@ -5,14 +5,13 @@ import {
   Calendar,
   User,
   Shield,
-  Building,
-  CheckCircle2,
-  ExternalLink,
   ChevronDown,
-  Info,
   Database,
   Cloud,
+  CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import Breadcrumbs from './Breadcrumbs';
 import { useApp } from '../../context/AppContext';
 import Modal from '../common/Modal';
@@ -21,6 +20,20 @@ import NetworkStatusBadge from './NetworkStatusBadge';
 import DataManagementModal from '../common/DataManagementModal';
 import CloudSyncModal from '../common/CloudSyncModal';
 import AuditTrailModal from '../common/AuditTrailModal';
+import { summarizeFmdExpiries } from '../../services/fmd/fmdExpiryService';
+
+function getStoredSessionUser() {
+  try {
+    const raw = sessionStorage.getItem('tenderflow_officer');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && (parsed.name || parsed.email)) return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
 
 export default function Topbar({ onToggleSidebar }) {
   const {
@@ -28,12 +41,15 @@ export default function Topbar({ onToggleSidebar }) {
     activeFY,
     setActiveFY,
     toasts,
-    addToast,
+    fmdList,
+    workOrders,
+    billingList,
     isSyncModalOpen,
     setIsSyncModalOpen,
     openSyncModal,
     isBackendConnected,
   } = useApp();
+
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [dataModalOpen, setDataModalOpen] = useState(false);
@@ -43,7 +59,21 @@ export default function Topbar({ onToggleSidebar }) {
   const profileRef = useRef(null);
   const notifRef = useRef(null);
 
-  // Close popovers on outside click
+  const sessionUser = getStoredSessionUser();
+  const hasToken = Boolean(sessionStorage.getItem('tenderflow_token'));
+  const displayName = sessionUser?.name || 'Local Workspace';
+  const displayRole = sessionUser?.role || (hasToken ? 'Signed In' : 'Offline Workspace');
+  const displayEmail = sessionUser?.email || 'Saved on this device';
+  const initials = displayName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('');
+
+  const fmdExpirySummary = summarizeFmdExpiries(fmdList || []);
+  const alertBadgeCount = (fmdExpirySummary.urgentCount || 0) + (toasts.length > 0 ? 1 : 0);
+
   useEffect(() => {
     function handleClickOutside(event) {
       if (profileRef.current && !profileRef.current.contains(event.target)) {
@@ -59,14 +89,14 @@ export default function Topbar({ onToggleSidebar }) {
 
   return (
     <>
-      <header className="sticky top-0 z-20 flex h-16 w-full items-center justify-between border-b border-slate-200 bg-white px-3 sm:px-6 shadow-xs">
-        {/* Left Section: Menu toggle & Breadcrumbs */}
-        <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+      <header className="sticky top-0 z-20 flex h-14 w-full items-center justify-between border-b border-hairline bg-white/95 backdrop-blur-sm px-4 sm:px-6 lg:px-8">
+        {/* Left: Navigation toggle & Breadcrumbs */}
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
-            aria-label="Toggle sidebar"
+            className="flex md:hidden h-8 w-8 shrink-0 items-center justify-center rounded-md border border-hairline-strong bg-surface text-ink-secondary hover:text-ink transition-colors"
+            aria-label="Toggle navigation"
           >
             <Menu className="h-4 w-4" />
           </button>
@@ -74,72 +104,112 @@ export default function Topbar({ onToggleSidebar }) {
           <Breadcrumbs />
         </div>
 
-        {/* Right Section: Network Status, Sync Action, FY Selector, Notifications, Profile */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-          {/* Visible Online / Offline & Storage Status Badge */}
+        {/* Right: Connectivity, Sync, Backup, Active FY, Alerts, Account */}
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           <NetworkStatusBadge />
 
-          {/* User-Controlled Safe Cloud Sync Button */}
+          <button
+            type="button"
+            onClick={() => setDataModalOpen(true)}
+            className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border border-hairline-strong bg-surface text-ink-secondary hover:text-ink hover:bg-surface-hover transition-colors"
+            title="Download or restore workspace backups"
+          >
+            <Database className="h-3.5 w-3.5 shrink-0 stroke-[1.75]" />
+            <span>Backup</span>
+          </button>
+
           <button
             type="button"
             onClick={openSyncModal}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all hover:shadow-xs focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cobalt-600 ${
               isBackendConnected
-                ? 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
-                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                ? 'bg-cobalt-50 text-cobalt-700 border-cobalt-200 hover:bg-cobalt-100/70'
+                : 'bg-surface text-ink-secondary border-hairline-strong hover:text-ink hover:bg-surface-hover'
             }`}
-            title="Review differences and safely synchronize with cloud"
+            title="Review differences and synchronize with cloud"
           >
-            <Cloud className="h-3.5 w-3.5 shrink-0" />
+            <Cloud className="h-3.5 w-3.5 shrink-0 stroke-[1.75]" />
             <span className="hidden sm:inline">Cloud Sync</span>
           </button>
 
-          {/* Global Financial Year Quick Selector */}
-          <div className="flex items-center gap-1 sm:gap-2 bg-slate-50 px-2 py-1 sm:px-2.5 sm:py-1 rounded-lg border border-slate-200 max-w-[120px] sm:max-w-none">
-            <Calendar className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-            <span className="hidden lg:inline text-xs font-semibold text-slate-600">FY:</span>
+          <span className="hidden sm:block h-4 w-px bg-hairline-strong" aria-hidden="true" />
+
+          {/* Global Financial Year Switcher */}
+          <div className="flex items-center gap-1.5 rounded-md border border-hairline-strong bg-surface px-2.5 py-1.5">
+            <Calendar className="h-3.5 w-3.5 text-ink-muted shrink-0 stroke-[1.75]" />
+            <span className="hidden lg:inline text-[11px] font-medium text-ink-muted">FY</span>
             <select
               value={activeFY}
               onChange={(e) => setActiveFY(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-blue-700 hover:text-blue-800 focus:outline-none cursor-pointer truncate max-w-[80px] sm:max-w-none"
-              title="Change Global Financial Year"
+              className="bg-transparent text-xs font-semibold font-mono tabular-nums text-ink focus:outline-none cursor-pointer max-w-[92px] sm:max-w-none"
+              title="Switch Active Financial Year"
+              aria-label="Switch Active Financial Year"
             >
               {financialYears.map((fy) => (
                 <option key={fy.id} value={fy.label}>
-                  {fy.label} {fy.status === 'Active' ? '(Active)' : ''}
+                  {fy.label}{fy.status === 'Active' ? ' (Active)' : ''}
                 </option>
               ))}
             </select>
           </div>
 
-          {/* Notifications Popover */}
+          {/* Alerts & Activity */}
           <div className="relative" ref={notifRef}>
             <button
               type="button"
-              onClick={() => setNotificationsOpen(!notificationsOpen)}
-              className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100 transition-colors"
-              title="Recent Activity"
+              onClick={() => setNotificationsOpen((prev) => !prev)}
+              className="relative flex h-8 w-8 items-center justify-center rounded-md border border-hairline-strong bg-surface text-ink-secondary hover:text-ink hover:bg-surface-hover transition-colors"
+              title="Notifications and expiry alerts"
+              aria-label="Notifications and expiry alerts"
             >
-              <Bell className="h-4 w-4" />
-              {toasts.length > 0 && (
-                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-blue-600 ring-2 ring-white" />
+              <Bell className="h-3.5 w-3.5 stroke-[1.75]" />
+              {alertBadgeCount > 0 && (
+                <span
+                  className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${
+                    fmdExpirySummary.expiredCount > 0 ? 'bg-rose-600' : 'bg-cobalt-600'
+                  }`}
+                />
               )}
             </button>
 
             {notificationsOpen && (
-              <div className="absolute right-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-24px)] rounded-xl border border-slate-200 bg-white p-3 shadow-xl z-50">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-2">
-                  <h4 className="text-xs font-semibold uppercase text-slate-700">Recent Notifications</h4>
-                  <span className="text-[10px] text-slate-400">Activity Log</span>
+              <div className="animate-popover-enter absolute right-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-24px)] rounded-lg border border-hairline bg-surface p-3 shadow-elevated z-50">
+                <div className="flex items-center justify-between border-b border-hairline pb-2 mb-2">
+                  <h4 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-secondary">
+                    Operational Alerts &amp; Feed
+                  </h4>
+                  <span className="text-[11px] font-mono text-ink-muted">{toasts.length}</span>
                 </div>
-                <div className="space-y-2 max-h-60 overflow-y-auto">
+
+                {fmdExpirySummary.urgentCount > 0 && (
+                  <Link
+                    to="/fmd-sd"
+                    onClick={() => setNotificationsOpen(false)}
+                    className="mb-2 flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-900 hover:bg-amber-100/70 transition-colors"
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-700" />
+                    <div>
+                      <div className="font-semibold">
+                        {fmdExpirySummary.urgentCount} Deposit Expiry Alert(s)
+                      </div>
+                      <div className="text-[11px] text-amber-800">
+                        {fmdExpirySummary.expiredCount} expired &middot; {fmdExpirySummary.expiringSoonCount} expiring within 30 days
+                      </div>
+                    </div>
+                  </Link>
+                )}
+
+                <div className="space-y-1.5 max-h-56 overflow-y-auto">
                   {toasts.length === 0 ? (
-                    <p className="text-xs text-slate-500 py-3 text-center">No recent alerts</p>
+                    <p className="text-xs text-ink-muted py-4 text-center">No recent activity alerts</p>
                   ) : (
                     toasts.map((t) => (
-                      <div key={t.id} className="text-xs p-2 rounded bg-slate-50 border border-slate-100">
-                        <div className="font-semibold text-slate-800">{t.title}</div>
-                        <div className="text-slate-500 text-[11px] mt-0.5">{t.message}</div>
+                      <div
+                        key={t.id}
+                        className="text-xs px-2.5 py-2 rounded-md bg-surface-subtle border border-hairline"
+                      >
+                        <div className="font-medium text-ink">{t.title}</div>
+                        <div className="text-ink-secondary text-[11px] mt-0.5 leading-snug">{t.message}</div>
                       </div>
                     ))
                   )}
@@ -148,88 +218,87 @@ export default function Topbar({ onToggleSidebar }) {
             )}
           </div>
 
-          {/* User Profile Dropdown */}
+          {/* Workspace Profile Menu */}
           <div className="relative" ref={profileRef}>
             <button
               type="button"
-              onClick={() => setProfileOpen(!profileOpen)}
-              className="flex items-center gap-1.5 sm:gap-2 rounded-lg border border-slate-200 bg-white p-1 sm:p-1.5 sm:px-3 hover:bg-slate-50 active:bg-slate-100 transition-colors"
+              onClick={() => setProfileOpen((prev) => !prev)}
+              className="flex items-center gap-2 rounded-md border border-hairline-strong bg-surface py-1 pl-1.5 pr-2 hover:bg-surface-hover transition-colors"
+              aria-label="Workspace profile menu"
             >
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-700 text-[11px] font-bold text-white shadow-xs shrink-0">
-                AD
+              <div className="flex h-6 w-6 items-center justify-center rounded bg-navy-900 text-[10px] font-semibold text-white shrink-0">
+                {initials || 'TF'}
               </div>
-              <div className="hidden text-left sm:block">
-                <span className="block text-xs font-semibold text-slate-800 leading-tight">
-                  Rajesh Sharma
-                </span>
-                <span className="block text-[10px] text-slate-500 font-medium">
-                  Operations Director
-                </span>
-              </div>
-              <ChevronDown className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <span className="hidden md:block text-xs font-medium text-ink leading-none max-w-[115px] truncate">
+                {displayName}
+              </span>
+              <ChevronDown className="h-3.5 w-3.5 text-ink-muted shrink-0" />
             </button>
 
-            {/* Profile Dropdown Menu */}
             {profileOpen && (
-              <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-24px)] rounded-xl border border-slate-200 bg-white p-2 shadow-xl z-50">
-                <div className="border-b border-slate-100 px-3 py-2">
-                  <p className="text-xs font-bold text-slate-900">Rajesh Sharma</p>
-                  <p className="text-[11px] text-slate-500 truncate">admin@tenderflow.erp</p>
-                  <div className="mt-1.5 flex items-center gap-1.5">
-                    <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
-                    <span className="text-[10px] font-medium text-emerald-700">Administrator Session</span>
+              <div className="animate-popover-enter absolute right-0 mt-2 w-64 max-w-[calc(100vw-24px)] rounded-lg border border-hairline bg-surface p-1.5 shadow-elevated z-50">
+                <div className="border-b border-hairline px-3 py-2.5">
+                  <p className="text-xs font-semibold text-ink truncate">{displayName}</p>
+                  <p className="text-[11px] text-ink-muted truncate mt-0.5">{displayEmail}</p>
+                  <div className="mt-2 flex items-center gap-1.5">
+                    <span
+                      className={`inline-block h-1.5 w-1.5 rounded-full ${
+                        hasToken ? 'bg-emerald-600' : 'bg-cobalt-600'
+                      }`}
+                    />
+                    <span className="text-[11px] font-medium text-ink-secondary">{displayRole}</span>
                   </div>
                 </div>
 
-                <div className="py-1 text-xs">
+                <div className="py-1 text-xs space-y-0.5">
                   <button
+                    type="button"
                     onClick={() => {
                       setProfileOpen(false);
                       setProfileModalOpen(true);
                     }}
-                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors text-left"
+                    className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-ink-secondary hover:bg-surface-hover hover:text-ink transition-colors text-left"
                   >
-                    <User className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                    <span>User Profile & Role</span>
+                    <User className="h-3.5 w-3.5 text-ink-muted shrink-0" />
+                    <span>Workspace Status &amp; Profile</span>
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => {
                       setProfileOpen(false);
                       setDataModalOpen(true);
                     }}
-                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors text-left"
+                    className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-ink-secondary hover:bg-surface-hover hover:text-ink transition-colors text-left"
                   >
-                    <Database className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
-                    <span>Local Database & Backups</span>
+                    <Database className="h-3.5 w-3.5 text-ink-muted shrink-0" />
+                    <span>Backups &amp; Storage</span>
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => {
                       setProfileOpen(false);
                       setAuditModalOpen(true);
                     }}
-                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors text-left"
+                    className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-ink-secondary hover:bg-surface-hover hover:text-ink transition-colors text-left"
                   >
-                    <Shield className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                    <span>Activity & Audit Log</span>
+                    <Shield className="h-3.5 w-3.5 text-ink-muted shrink-0" />
+                    <span>Activity History</span>
                   </button>
                 </div>
 
-                <div className="border-t border-slate-100 pt-1 text-xs">
+                <div className="border-t border-hairline pt-1 text-xs">
                   <button
+                    type="button"
                     onClick={() => {
                       setProfileOpen(false);
-                      addToast({
-                        type: 'info',
-                        title: 'Production Session Active',
-                        message: 'Logged in under Enterprise Super-Admin role.',
-                      });
+                      openSyncModal();
                     }}
-                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-blue-600 hover:bg-blue-50 font-medium transition-colors text-left"
+                    className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-cobalt-700 hover:bg-cobalt-50 font-medium transition-colors text-left"
                   >
-                    <Info className="h-3.5 w-3.5 shrink-0" />
-                    <span>System Specifications</span>
+                    <Cloud className="h-3.5 w-3.5 shrink-0" />
+                    <span>Cloud Synchronization</span>
                   </button>
                 </div>
               </div>
@@ -238,12 +307,12 @@ export default function Topbar({ onToggleSidebar }) {
         </div>
       </header>
 
-      {/* Profile Details Modal */}
+      {/* Workspace Status & Account Modal */}
       <Modal
         isOpen={profileModalOpen}
         onClose={() => setProfileModalOpen(false)}
-        title="User Account & Role Profile"
-        subtitle="Enterprise Project Administration & Access Controls"
+        title="Workspace & Account Overview"
+        subtitle="Device storage, cloud connection status, and active portfolio summary"
         size="md"
         footer={
           <Button variant="secondary" onClick={() => setProfileModalOpen(false)} className="w-full sm:w-auto">
@@ -251,70 +320,58 @@ export default function Topbar({ onToggleSidebar }) {
           </Button>
         }
       >
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-3 sm:gap-4 p-3 bg-slate-50 rounded-lg border border-slate-200 text-center sm:text-left">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-blue-700 text-lg font-bold text-white shadow-xs">
-              AD
+        <div className="space-y-5">
+          <div className="flex items-center gap-4 pb-4 border-b border-hairline">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-navy-900 text-sm font-semibold text-white">
+              {initials || 'TF'}
             </div>
-            <div>
-              <h4 className="text-sm font-bold text-slate-900">Rajesh Sharma</h4>
-              <p className="text-xs text-slate-600">Operations Director / Senior Project Lead</p>
-              <div className="mt-1 flex items-center justify-center sm:justify-start gap-2">
-                <span className="text-[11px] font-mono bg-blue-50 text-blue-700 px-2 py-0.5 rounded border border-blue-200">
-                  User ID: ADM-2026-01
-                </span>
-              </div>
+            <div className="min-w-0">
+              <h4 className="text-sm font-semibold text-ink">{displayName}</h4>
+              <p className="text-xs text-ink-secondary">{displayRole}</p>
+              <span className="mt-1 inline-block text-[11px] font-mono text-ink-muted">{displayEmail}</span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 text-xs">
-            <div className="p-3 border rounded-lg bg-white">
-              <span className="text-slate-400 block mb-0.5 font-medium">Organization</span>
-              <span className="font-semibold text-slate-800">Infrastructure & Commercial Operations</span>
+          <dl className="divide-y divide-hairline text-xs">
+            <div className="py-2.5 flex items-center justify-between gap-4">
+              <dt className="text-ink-muted">Workspace Mode</dt>
+              <dd className="font-medium text-ink text-right flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                Saved on Device (Works Offline)
+              </dd>
             </div>
-            <div className="p-3 border rounded-lg bg-white">
-              <span className="text-slate-400 block mb-0.5 font-medium">Operations Branch</span>
-              <span className="font-semibold text-slate-800">Central Commercial Projects</span>
+            <div className="py-2.5 flex items-center justify-between gap-4">
+              <dt className="text-ink-muted">Active Financial Year</dt>
+              <dd className="font-mono font-semibold text-ink text-right">FY {activeFY}</dd>
             </div>
-            <div className="p-3 border rounded-lg bg-white">
-              <span className="text-slate-400 block mb-0.5 font-medium">Authorization Limit</span>
-              <span className="font-semibold text-emerald-700">₹ 5,00,00,000 (Tier 1)</span>
+            <div className="py-2.5 flex items-center justify-between gap-4">
+              <dt className="text-ink-muted">Active Ledger Records</dt>
+              <dd className="font-mono text-ink text-right">
+                {workOrders.length} Work Orders &middot; {billingList.length} Bills
+              </dd>
             </div>
-            <div className="p-3 border rounded-lg bg-white">
-              <span className="text-slate-400 block mb-0.5 font-medium">Access Tier</span>
-              <span className="font-semibold text-blue-700">Supervisory Administrator</span>
+            <div className="py-2.5 flex items-center justify-between gap-4">
+              <dt className="text-ink-muted">Cloud Sync Status</dt>
+              <dd className="font-medium text-right">
+                {isBackendConnected ? (
+                  <span className="text-emerald-700">Connected (Ready to Sync)</span>
+                ) : (
+                  <span className="text-ink-secondary">Offline Mode</span>
+                )}
+              </dd>
             </div>
-          </div>
+          </dl>
 
-          <div className="p-3 rounded-lg bg-blue-50/60 border border-blue-200 text-xs text-blue-800 flex items-start gap-2">
-            <Info className="h-4 w-4 shrink-0 mt-0.5 text-blue-600" />
-            <div>
-              <p className="font-semibold">Production Status:</p>
-              <p className="text-[11px] text-blue-700 mt-0.5">
-                Authentication and multi-user role-based permissions (DDO, Assistant Engineer, Divisional Accountant) are verified and running with MongoDB security rules.
-              </p>
-            </div>
-          </div>
+          <p className="text-[11.5px] text-ink-muted leading-relaxed pt-1">
+            All work orders, billing calculations, and exports save automatically on your device first. Use{' '}
+            <strong className="text-ink">Cloud Sync</strong> whenever you want to sync records across devices.
+          </p>
         </div>
       </Modal>
 
-      {/* Local Storage & Backup Management Modal */}
-      <DataManagementModal
-        isOpen={dataModalOpen}
-        onClose={() => setDataModalOpen(false)}
-      />
-
-      {/* User-Controlled Safe Cloud Sync & Reconciliation Modal */}
-      <CloudSyncModal
-        isOpen={isSyncModalOpen}
-        onClose={() => setIsSyncModalOpen(false)}
-      />
-
-      {/* Divisional Audit Trail Modal */}
-      <AuditTrailModal
-        isOpen={auditModalOpen}
-        onClose={() => setAuditModalOpen(false)}
-      />
+      <DataManagementModal isOpen={dataModalOpen} onClose={() => setDataModalOpen(false)} />
+      <CloudSyncModal isOpen={isSyncModalOpen} onClose={() => setIsSyncModalOpen(false)} />
+      <AuditTrailModal isOpen={auditModalOpen} onClose={() => setAuditModalOpen(false)} />
     </>
   );
 }

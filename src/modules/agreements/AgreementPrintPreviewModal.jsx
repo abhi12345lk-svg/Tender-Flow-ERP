@@ -51,14 +51,14 @@ export default function AgreementPrintPreviewModal({ isOpen, onClose, agreement,
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Official Agreement Document & Print Preview"
-      subtitle={`Ref: ${agreement.agreementNumber} | Form: ${agreement.templateType}`}
+      title="Agreement Document & Print Preview"
+      subtitle={`Ref: ${agreement.agreementNumber} | Template: ${agreement.templateType}`}
       size="xl"
       footer={
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 w-full">
-          <div className="text-xs text-slate-500 flex items-center justify-center sm:justify-start gap-1.5">
-            <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="font-medium text-slate-700">Official Legal Contract Standard (A4 Enforceable)</span>
+          <div className="text-xs text-ink-muted flex items-center justify-center sm:justify-start gap-2 font-mono">
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#15573B]" />
+            <span>A4 Legal Instrument Preview</span>
           </div>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <Button variant="secondary" onClick={onClose} className="w-full sm:w-auto">
@@ -87,23 +87,23 @@ export default function AgreementPrintPreviewModal({ isOpen, onClose, agreement,
           className="bg-white p-5 sm:p-10 border-2 border-slate-300 rounded-xl shadow-md text-slate-900 space-y-6 max-w-4xl mx-auto leading-relaxed"
           style={{ fontFamily: 'Georgia, Cambria, "Times New Roman", Times, serif' }}
         >
-          {/* SECTION 1: AUTHENTIC E-STAMP DUTY CERTIFICATE DOCKET */}
-          <div className="border-2 border-amber-900/60 bg-amber-50/40 p-3 sm:p-4 rounded-lg space-y-2 text-xs font-sans">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-amber-900/30 pb-2 gap-1">
+          {/* SECTION 1: STAMP DUTY & EXECUTION DOCKET */}
+          <div className="border border-slate-300 bg-slate-50 p-3 sm:p-4 rounded-lg space-y-2 text-xs font-sans">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-2 gap-1">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-amber-800 shrink-0" />
-                <span className="font-extrabold uppercase tracking-wider text-amber-950 text-[11px] sm:text-xs">
-                  Government Digital E-Stamp Certificate • Non-Judicial Registry
+                <ShieldCheck className="h-4 w-4 text-cobalt-700 shrink-0" />
+                <span className="font-bold uppercase tracking-wider text-slate-800 text-[11px] sm:text-xs">
+                  Stamp Duty &amp; Contract Execution Docket
                 </span>
               </div>
-              <span className="font-mono text-[10px] sm:text-[11px] font-bold text-amber-900 bg-amber-100/80 px-2 py-0.5 rounded border border-amber-300 self-start sm:self-auto">
-                {agreement.stampDutyNumber || 'E-STAMP-DL24-998812'}
+              <span className="font-mono text-[10px] sm:text-[11px] font-bold text-cobalt-800 bg-cobalt-50 px-2 py-0.5 rounded border border-cobalt-200 self-start sm:self-auto">
+                {agreement.stampDutyNumber || 'E-STAMP-REF'}
               </span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] pt-1 text-slate-700">
               <div>
-                <span className="text-slate-500 block text-[10px]">Date of Registration:</span>
+                <span className="text-slate-500 block text-[10px]">Execution Date:</span>
                 <span className="font-bold text-slate-900">{formatDate(agreement.agreementDate)}</span>
               </div>
               <div>
@@ -113,8 +113,8 @@ export default function AgreementPrintPreviewModal({ isOpen, onClose, agreement,
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block text-[10px]">First Party (Purchaser):</span>
-                <span className="font-bold text-slate-900 truncate block">TenderFlow Operations</span>
+                <span className="text-slate-500 block text-[10px]">First Party (Client):</span>
+                <span className="font-bold text-slate-900 truncate block">Contracting Client Entity</span>
               </div>
               <div>
                 <span className="text-slate-500 block text-[10px]">Second Party (Contractor):</span>
@@ -122,20 +122,20 @@ export default function AgreementPrintPreviewModal({ isOpen, onClose, agreement,
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-1 border-t border-amber-900/20 text-[10px] text-amber-900/80">
-              <span>Instrument Classification: Article 5(c) Legal Covenant</span>
-              <span className="font-mono font-semibold">STATUS: OFFICIALLY VERIFIED & AUDIT RECORDED</span>
+            <div className="flex items-center justify-between pt-1 border-t border-slate-200 text-[10px] text-slate-600">
+              <span>Instrument Type: Commercial Works &amp; Services Agreement</span>
+              <span className="font-mono font-semibold">STATUS: {String(agreement.status || 'Active').toUpperCase()}</span>
             </div>
           </div>
 
-          {/* SECTION 2: OFFICIAL CORPORATE EXECUTIVE CONTRACT HEADING */}
+          {/* SECTION 2: ENTERPRISE CONTRACT HEADING */}
           <div className="text-center space-y-1.5 pt-1">
             <div className="flex items-center justify-center gap-2 text-slate-700 font-sans text-xs tracking-widest uppercase font-bold">
               <Building2 className="h-4 w-4 text-slate-800" />
-              <span>TenderFlow Infrastructure & Commercial Operations</span>
+              <span>TenderFlow ERP &middot; Works &amp; Contract Management</span>
             </div>
             <p className="text-[11px] font-sans font-semibold tracking-wider text-slate-500 uppercase">
-              Directorate of Contracts, Procurement & Commercial Affairs
+              Contracts &amp; Commercial Procurement Administration
             </p>
 
             <div className="border-t-2 border-b-2 border-slate-900 py-3 my-3">
@@ -143,7 +143,7 @@ export default function AgreementPrintPreviewModal({ isOpen, onClose, agreement,
                 ARTICLES OF AGREEMENT
               </h1>
               <p className="text-xs sm:text-sm font-sans font-bold text-slate-700 mt-1 uppercase tracking-wider">
-                Formal Contract for Commercial Infrastructure Project Execution
+                Commercial Agreement for Works Execution &amp; Delivery
               </p>
             </div>
 
@@ -184,8 +184,8 @@ export default function AgreementPrintPreviewModal({ isOpen, onClose, agreement,
                     <td className="p-2.5 font-bold font-mono text-slate-900">{agreement.tenderNumber}</td>
                   </tr>
                   <tr className="border-b border-slate-200">
-                    <td className="p-2.5 bg-slate-50 font-semibold text-slate-600">Principal Employer:</td>
-                    <td className="p-2.5 font-bold text-slate-900">TenderFlow Infrastructure Operations</td>
+                    <td className="p-2.5 bg-slate-50 font-semibold text-slate-600">Client / Principal Entity:</td>
+                    <td className="p-2.5 font-bold text-slate-900">Contracting Client Operations</td>
                     <td className="p-2.5 bg-slate-50 font-semibold text-slate-600">Contractor / Agency:</td>
                     <td className="p-2.5 font-bold text-slate-900">{agreement.contractorName}</td>
                   </tr>
@@ -220,10 +220,10 @@ export default function AgreementPrintPreviewModal({ isOpen, onClose, agreement,
             </p>
             <div className="pl-4 border-l-2 border-slate-400 space-y-2 italic">
               <p>
-                <strong>TENDERFLOW INFRASTRUCTURE OPERATIONS</strong>, having its principal divisional office at Central
-                Operations Complex (hereinafter referred to as the <strong>"EMPLOYER / PRINCIPAL"</strong>, which
-                expression shall, unless repugnant to the context or meaning thereof, include its successors,
-                representatives, and permitted assigns) of the <strong>FIRST PART</strong>;
+                <strong>THE CONTRACTING CLIENT ENTITY</strong>, acting through its authorized operations management office
+                (hereinafter referred to as the <strong>"CLIENT / EMPLOYER"</strong>, which expression shall, unless
+                repugnant to the context or meaning thereof, include its successors, representatives, and permitted assigns)
+                of the <strong>FIRST PART</strong>;
               </p>
               <p className="font-bold text-center not-italic font-sans text-slate-600">— AND —</p>
               <p>
@@ -361,9 +361,9 @@ export default function AgreementPrintPreviewModal({ isOpen, onClose, agreement,
                 <div className="pt-8 text-center sm:text-left space-y-1">
                   <div className="border-t-2 border-slate-700 w-48 mb-1.5 mx-auto sm:mx-0"></div>
                   <p className="font-bold text-slate-900 text-xs">Authorized Signatory / Project Director</p>
-                  <p className="text-slate-500 text-[11px]">Commercial Operations Division</p>
+                  <p className="text-slate-500 text-[11px]">Contracts &amp; Operations Management</p>
                   <div className="mt-3 inline-block px-3 py-1 border border-dashed border-slate-400 text-[10px] text-slate-400 rounded">
-                    [ OFFICIAL CORPORATE SEAL ]
+                    [ AUTHORIZED COMPANY STAMP ]
                   </div>
                 </div>
               </div>
@@ -411,13 +411,13 @@ export default function AgreementPrintPreviewModal({ isOpen, onClose, agreement,
             </div>
           </div>
 
-          {/* SECTION 7: SECURITY AUDIT & VERIFICATION FOOTER */}
+          {/* SECTION 7: DOCUMENT REFERENCE FOOTER */}
           <div className="pt-4 border-t border-slate-300 flex flex-col sm:flex-row items-center justify-between text-[10px] font-sans text-slate-500 gap-2">
             <span className="font-mono">
-              SECURITY AUDIT REF: TF-AGR-{agreement.agreementNumber?.replace(/[^a-zA-Z0-9]/g, '') || 'SEC'}-VERIFIED
+              DOCUMENT REF: TF-AGR-{agreement.agreementNumber?.replace(/[^a-zA-Z0-9]/g, '') || 'DOC'}
             </span>
-            <span>Official Legally Enforceable Commercial Instrument • TenderFlow ERP</span>
-            <span className="font-bold">A4 Formatted • Page 1 of 1</span>
+            <span>Commercial Works Contract &bull; TenderFlow ERP</span>
+            <span className="font-bold">A4 Formatted &bull; Page 1 of 1</span>
           </div>
         </div>
       </div>

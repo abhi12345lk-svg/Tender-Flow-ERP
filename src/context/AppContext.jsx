@@ -98,8 +98,8 @@ export function AppProvider({ children }) {
     {
       id: 'step1-init',
       type: 'info',
-      title: 'TenderFlow ERP Ready',
-      message: 'Offline-first PWA foundation & IndexedDB storage active.',
+      title: 'Workspace Ready',
+      message: 'Offline storage, reports, and document exports are ready.',
     },
   ]);
 
@@ -223,7 +223,7 @@ export function AppProvider({ children }) {
     addToast({
       type: 'success',
       title: 'Financial Year Created',
-      message: `FY ${newFy.label} saved in local IndexedDB storage.`,
+      message: `FY ${newFy.label} saved on this device.`,
     });
     return newFy;
   };
@@ -236,7 +236,7 @@ export function AppProvider({ children }) {
     }
 
     setFinancialYears((prev) => prev.map((item) => (item.id === id || item._id === id ? { ...item, ...fyData } : item)));
-    addToast({ type: 'success', title: 'Financial Year Updated', message: 'Details saved to IndexedDB.' });
+    addToast({ type: 'success', title: 'Financial Year Updated', message: 'Financial year details saved.' });
   };
 
   const deleteFinancialYear = async (id) => {
@@ -274,7 +274,7 @@ export function AppProvider({ children }) {
     }
 
     setSubdivisions((prev) => [...prev, newSub]);
-    addToast({ type: 'success', title: 'Subdivision Added', message: `${newSub.name} saved in IndexedDB.` });
+    addToast({ type: 'success', title: 'Business Unit Added', message: `${newSub.name} saved on this device.` });
     return newSub;
   };
 
@@ -289,7 +289,7 @@ export function AppProvider({ children }) {
     }
 
     setSubdivisions((prev) => prev.map((item) => (item.id === id || item._id === id ? { ...item, ...subData } : item)));
-    addToast({ type: 'success', title: 'Subdivision Updated', message: 'Details saved in IndexedDB.' });
+    addToast({ type: 'success', title: 'Business Unit Updated', message: 'Unit details saved.' });
   };
 
   const deleteSubdivision = async (id) => {
@@ -303,11 +303,11 @@ export function AppProvider({ children }) {
     }
 
     setSubdivisions((prev) => prev.filter((item) => item.id !== id && item._id !== id));
-    addToast({ type: 'warning', title: 'Subdivision Removed', message: 'Subdivision deleted from local storage.' });
+    addToast({ type: 'warning', title: 'Business Unit Removed', message: 'Business unit removed from workspace.' });
     return true;
   };
 
-  // 3. Work Order CRUD (Local-First IndexedDB Persistence)
+  // 3. Work Order CRUD
   const addWorkOrder = async (woData) => {
     const newWo = { id: generateId('wo'), ...woData };
 
@@ -323,7 +323,7 @@ export function AppProvider({ children }) {
     addToast({
       type: 'success',
       title: 'Work Order Created',
-      message: `Work Order ${newWo.workOrderNumber} saved in IndexedDB.`,
+      message: `Work Order ${newWo.workOrderNumber} saved on this device.`,
     });
     return newWo;
   };
@@ -339,7 +339,7 @@ export function AppProvider({ children }) {
     }
 
     setWorkOrders((prev) => prev.map((item) => (item.id === id || item._id === id ? { ...item, ...woData } : item)));
-    addToast({ type: 'success', title: 'Work Order Updated', message: 'Changes saved to local storage.' });
+    addToast({ type: 'success', title: 'Work Order Updated', message: 'Changes saved on this device.' });
   };
 
   const deleteWorkOrder = async (id) => {
@@ -353,11 +353,11 @@ export function AppProvider({ children }) {
     }
 
     setWorkOrders((prev) => prev.filter((item) => item.id !== id && item._id !== id));
-    addToast({ type: 'warning', title: 'Work Order Deleted', message: 'Work Order removed from local storage.' });
+    addToast({ type: 'warning', title: 'Work Order Deleted', message: 'Work Order removed from workspace.' });
     return true;
   };
 
-  // 4. Agreement CRUD (Local-First IndexedDB Persistence)
+  // 4. Agreement CRUD
   const addAgreement = async (agrData) => {
     const newAgr = { id: generateId('agr'), ...agrData };
 
@@ -373,7 +373,7 @@ export function AppProvider({ children }) {
     addToast({
       type: 'success',
       title: 'Agreement Registered',
-      message: `Agreement ${newAgr.agreementNumber} saved in IndexedDB.`,
+      message: `Agreement ${newAgr.agreementNumber} saved on this device.`,
     });
     return newAgr;
   };
@@ -389,7 +389,7 @@ export function AppProvider({ children }) {
     }
 
     setAgreements((prev) => prev.map((item) => (item.id === id || item._id === id ? { ...item, ...agrData } : item)));
-    addToast({ type: 'success', title: 'Agreement Updated', message: 'Agreement details updated in storage.' });
+    addToast({ type: 'success', title: 'Agreement Updated', message: 'Agreement details updated.' });
   };
 
   const deleteAgreement = async (id) => {
@@ -403,11 +403,11 @@ export function AppProvider({ children }) {
     }
 
     setAgreements((prev) => prev.filter((item) => item.id !== id && item._id !== id));
-    addToast({ type: 'warning', title: 'Agreement Removed', message: 'Agreement entry deleted from local storage.' });
+    addToast({ type: 'warning', title: 'Agreement Removed', message: 'Agreement entry removed from workspace.' });
     return true;
   };
 
-  // 5. Billing CRUD (Local-First IndexedDB Persistence)
+  // 5. Billing CRUD
   const addBilling = async (billData) => {
     const newBill = { id: generateId('bill'), ...billData };
 
@@ -422,8 +422,8 @@ export function AppProvider({ children }) {
     setBillingList((prev) => [newBill, ...prev]);
     addToast({
       type: 'success',
-      title: 'Bill Record Generated',
-      message: `Invoice ${newBill.invoiceNumber || newBill.billNumber} saved in IndexedDB.`,
+      title: 'Bill Record Saved',
+      message: `Invoice ${newBill.invoiceNumber || newBill.billNumber} saved on this device.`,
     });
     return newBill;
   };
@@ -439,7 +439,7 @@ export function AppProvider({ children }) {
     }
 
     setBillingList((prev) => prev.map((item) => (item.id === id || item._id === id ? { ...item, ...billData } : item)));
-    addToast({ type: 'success', title: 'Bill Updated', message: 'Invoice details updated in storage.' });
+    addToast({ type: 'success', title: 'Bill Updated', message: 'Invoice details updated.' });
   };
 
   const deleteBilling = async (id) => {
@@ -453,11 +453,11 @@ export function AppProvider({ children }) {
     }
 
     setBillingList((prev) => prev.filter((item) => item.id !== id && item._id !== id));
-    addToast({ type: 'warning', title: 'Bill Deleted', message: 'Invoice removed from storage.' });
+    addToast({ type: 'warning', title: 'Bill Deleted', message: 'Invoice removed from workspace.' });
     return true;
   };
 
-  // 6. FMD / SD Actions (Local-First IndexedDB Persistence)
+  // 6. FMD / SD Actions
   const addFmdItem = async (fmdData) => {
     const newItem = {
       id: generateId('fmd'),
@@ -477,7 +477,7 @@ export function AppProvider({ children }) {
     addToast({
       type: 'success',
       title: 'FMD / SD Registered',
-      message: `Record for ${newItem.tenderNumber} saved in IndexedDB.`,
+      message: `Security record for ${newItem.tenderNumber} saved on this device.`,
     });
     return newItem;
   };
@@ -493,7 +493,7 @@ export function AppProvider({ children }) {
     }
 
     setFmdList((prev) => prev.map((item) => (item.id === id || item._id === id ? { ...item, ...fmdData } : item)));
-    addToast({ type: 'success', title: 'FMD / SD Updated', message: 'Details updated in IndexedDB.' });
+    addToast({ type: 'success', title: 'FMD / SD Updated', message: 'Security record updated.' });
   };
 
   const deleteFmdItem = async (id) => {
@@ -507,7 +507,7 @@ export function AppProvider({ children }) {
     }
 
     setFmdList((prev) => prev.filter((item) => item.id !== id && item._id !== id));
-    addToast({ type: 'warning', title: 'FMD Record Deleted', message: 'Record removed from local storage.' });
+    addToast({ type: 'warning', title: 'FMD Record Deleted', message: 'Security record removed from workspace.' });
     return true;
   };
 
@@ -560,8 +560,8 @@ export function AppProvider({ children }) {
 
     addToast({
       type: 'success',
-      title: 'Document Saved Locally',
-      message: `"${docFile.name}" stored in IndexedDB for offline access.`,
+      title: 'Document Attached',
+      message: `"${docFile.name}" saved for offline viewing.`,
     });
   };
 
@@ -584,7 +584,7 @@ export function AppProvider({ children }) {
       console.warn('IndexedDB document remove error:', err.message);
     }
 
-    addToast({ type: 'warning', title: 'Document Removed', message: 'Document reference removed from local storage.' });
+    addToast({ type: 'warning', title: 'Document Removed', message: 'Attachment removed from record.' });
   };
 
   return (

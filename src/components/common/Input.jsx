@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 export default function Input({
   label,
@@ -19,29 +19,30 @@ export default function Input({
   suffix,
   ...props
 }) {
-  const inputId = id || name || Math.random().toString(36).substring(7);
+  const generatedId = useId();
+  const inputId = id || (name ? `${name}-${generatedId}` : generatedId);
 
   return (
     <div className={`w-full ${className}`}>
       {label && (
         <label
           htmlFor={inputId}
-          className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5"
+          className="block text-xs font-medium text-ink-secondary mb-1.5"
         >
           {label}
-          {required && <span className="text-rose-500 ml-1 font-bold">*</span>}
+          {required && <span className="text-[#A61B1B] ml-1">*</span>}
         </label>
       )}
-      
-      <div className="relative rounded-md shadow-sm">
+
+      <div className="relative rounded-md">
         {Icon && (
-          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-            <Icon className="h-4 w-4" />
+          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-ink-muted">
+            <Icon className="h-3.5 w-3.5" />
           </div>
         )}
 
         {prefix && (
-          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-500 text-xs font-medium">
+          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-ink-muted text-xs font-mono">
             {prefix}
           </div>
         )}
@@ -56,31 +57,29 @@ export default function Input({
           readOnly={readOnly}
           placeholder={placeholder}
           required={required}
-          className={`block w-full rounded-md border text-base sm:text-xs md:text-sm transition-colors duration-150 min-h-[40px] sm:min-h-[36px] py-2 ${
+          className={`block w-full rounded-md border text-[13px] transition-colors duration-150 min-h-[38px] sm:min-h-[36px] py-1.5 ${
             Icon ? 'pl-9' : prefix ? 'pl-8' : 'pl-3'
           } ${suffix ? 'pr-8' : 'pr-3'} ${
             error
-              ? 'border-rose-300 text-rose-900 placeholder-rose-300 focus:border-rose-500 focus:ring-1 focus:ring-rose-500 bg-rose-50/20'
-              : 'border-slate-300 text-slate-900 placeholder:text-slate-400 hover:border-slate-400 focus:border-blue-600 focus:ring-1 focus:ring-blue-600 bg-white'
-          } ${disabled ? 'bg-slate-100 text-slate-500 cursor-not-allowed border-slate-200' : ''} ${
-            readOnly ? 'bg-slate-50 cursor-default' : ''
+              ? 'border-[#D98282] text-[#7D1414] placeholder-[#C47C7C] focus:border-[#A61B1B] focus:ring-1 focus:ring-[#A61B1B] bg-[#FDF7F7]'
+              : 'border-hairline-strong text-ink placeholder:text-ink-faint hover:border-[#BEB9AE] focus:border-cobalt-700 focus:ring-1 focus:ring-cobalt-700 bg-surface'
+          } ${disabled ? 'bg-surface-subtle text-ink-muted cursor-not-allowed border-hairline' : ''} ${
+            readOnly ? 'bg-surface-subtle cursor-default' : ''
           }`}
           {...props}
         />
 
         {suffix && (
-          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-500 text-xs font-medium">
+          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-ink-muted text-xs font-mono">
             {suffix}
           </div>
         )}
       </div>
 
       {error ? (
-        <p className="mt-1 text-xs text-rose-600 flex items-center gap-1">
-          <span className="font-medium">{error}</span>
-        </p>
+        <p className="mt-1 text-[11.5px] text-[#A61B1B] font-medium">{error}</p>
       ) : helperText ? (
-        <p className="mt-1 text-xs text-slate-500">{helperText}</p>
+        <p className="mt-1 text-[11.5px] text-ink-muted">{helperText}</p>
       ) : null}
     </div>
   );

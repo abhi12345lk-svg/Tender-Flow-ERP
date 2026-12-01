@@ -6,7 +6,7 @@ import Button from '../../components/common/Button';
 import { useApp } from '../../context/AppContext';
 
 export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrder }) {
-  const { financialYears, subdivisions, activeFY } = useApp();
+  const { financialYears, subdivisions, workOrders, activeFY } = useApp();
 
   const [formData, setFormData] = useState({
     tenderNumber: '',
@@ -74,7 +74,7 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
 
   const handleSubdivisionChange = (e) => {
     const subId = e.target.value;
-    const found = subdivisions.find((s) => s.id === subId);
+    const found = subdivisions.find((s) => s.id === subId || s._id === subId);
     setFormData((prev) => ({
       ...prev,
       subdivisionId: subId,
@@ -90,6 +90,17 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
     }
     if (!formData.workOrderNumber.trim()) {
       errs.workOrderNumber = 'Work Order Number is required';
+    } else {
+      const normalizedWo = formData.workOrderNumber.trim().toLowerCase();
+      const editingId = editingWorkOrder?.id || editingWorkOrder?._id;
+      const duplicate = (workOrders || []).find(
+        (w) =>
+          (w.workOrderNumber || '').trim().toLowerCase() === normalizedWo &&
+          (w.id || w._id) !== editingId
+      );
+      if (duplicate) {
+        errs.workOrderNumber = `Work Order Number "${formData.workOrderNumber.trim()}" already exists`;
+      }
     }
 
     if (!formData.workOrderDate) {
@@ -290,7 +301,7 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
           />
 
           <Select
-            label="Subdivision Association"
+            label="Business Unit / Subdivision"
             name="subdivisionId"
             value={formData.subdivisionId}
             onChange={handleSubdivisionChange}
@@ -298,7 +309,7 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
               value: s.id,
               label: s.name,
             }))}
-            placeholder="Select Subdivision"
+            placeholder="Select Business Unit"
           />
         </div>
 

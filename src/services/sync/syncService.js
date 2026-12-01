@@ -127,7 +127,7 @@ class SyncService {
       return {
         canSync: false,
         isUnauthorized: false,
-        reason: 'Backend is offline or unreachable. Local records cannot be synchronized.',
+        reason: 'Cloud sync server is offline or unreachable. Your device records remain safely stored.',
         healthStatus,
         modules: {},
         summary: {
@@ -173,7 +173,7 @@ class SyncService {
           canSync: false,
           isUnauthorized: isAuthError,
           reason: isAuthError
-            ? 'Officer Authentication Required: Server requires official authentication credentials to access cloud records.'
+            ? 'Authentication Required: Sign in with your cloud credentials to inspect or sync remote records.'
             : `Failed to safely retrieve remote records for ${MODULE_CONFIG[key].label}: ${
                 res.reason?.message || 'Endpoint error'
               }`,
@@ -468,7 +468,7 @@ class SyncService {
     }
 
     if (!this.hasValidSafetyBackup()) {
-      throw new Error('SAFETY BLOCKED: A verified JSON backup must be exported before synchronizing.');
+      throw new Error('SAFETY BLOCKED: Export a workspace backup file before synchronizing.');
     }
 
     const results = {

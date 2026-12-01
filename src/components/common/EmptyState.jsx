@@ -13,13 +13,13 @@ export default function EmptyState({
 }) {
   return (
     <div
-      className={`flex flex-col items-center justify-center p-8 text-center rounded-lg border border-dashed border-slate-300 bg-slate-50/50 ${className}`}
+      className={`flex flex-col items-center justify-center py-10 px-6 text-center rounded-md border border-dashed border-hairline-strong bg-surface-subtle/40 ${className}`}
     >
-      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400 mb-3">
-        <Icon className="h-6 w-6 stroke-[1.75]" />
+      <div className="flex h-10 w-10 items-center justify-center rounded-md border border-hairline bg-surface text-ink-muted mb-3">
+        <Icon className="h-5 w-5 stroke-[1.6]" />
       </div>
-      <h3 className="text-sm font-semibold text-slate-800">{title}</h3>
-      <p className="mt-1 text-xs text-slate-500 max-w-sm leading-relaxed">{description}</p>
+      <h3 className="text-[13.5px] font-semibold text-ink">{title}</h3>
+      <p className="mt-1 text-xs text-ink-muted max-w-sm leading-relaxed">{description}</p>
       {actionLabel && onAction && (
         <div className="mt-4">
           <Button size="sm" icon={actionIcon} onClick={onAction}>

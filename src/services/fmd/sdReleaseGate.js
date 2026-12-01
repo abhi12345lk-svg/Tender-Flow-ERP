@@ -23,10 +23,10 @@ export const DEFAULT_SD_RELEASE_CONFIG = {
     },
     {
       key: 'releaseApprovingAuthority',
-      label: 'Approving Authority / Officer',
+      label: 'Approving Manager / Authorized Signatory',
       type: 'text',
       placeholder: 'e.g. Operations Director / Project Manager',
-      description: 'Designation of officer authorizing custody release',
+      description: 'Designation of authorized signatory releasing the instrument',
     },
     {
       key: 'dlpClearanceStatus',

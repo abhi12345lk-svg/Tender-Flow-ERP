@@ -7,7 +7,7 @@ import { useApp } from '../../context/AppContext';
 import { validateSdReleaseGate, DEFAULT_SD_RELEASE_CONFIG } from '../../services/fmd/sdReleaseGate';
 import { ShieldCheck, AlertCircle, FileCheck, CheckCircle2 } from 'lucide-react';
 
-export default function FmdSdModal({ isOpen, onClose, onSave, editingItem }) {
+export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initialWorkOrderId = '' }) {
   const { workOrders } = useApp();
 
   const [formData, setFormData] = useState({
@@ -61,11 +61,14 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem }) {
         releaseRemarks: editingItem.releaseRemarks || '',
       });
     } else {
-      const defaultWo = workOrders[0];
+      const defaultWo =
+        (initialWorkOrderId &&
+          workOrders.find((w) => w.id === initialWorkOrderId || w._id === initialWorkOrderId)) ||
+        workOrders[0];
       setFormData({
         tenderNumber: defaultWo?.tenderNumber || '',
         tenderTitle: defaultWo?.title || '',
-        workOrderId: defaultWo?.id || '',
+        workOrderId: defaultWo?._id || defaultWo?.id || '',
         workOrderNumber: defaultWo?.workOrderNumber || '',
         contractorName: defaultWo?.contractorName || '',
         fmdStatus: 'Verified & Retained',
@@ -86,7 +89,7 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem }) {
       });
     }
     setErrors({});
-  }, [editingItem, isOpen, workOrders]);
+  }, [editingItem, isOpen, workOrders, initialWorkOrderId]);
 
   const handleWorkOrderSelect = (e) => {
     const selectedId = e.target.value;
@@ -178,14 +181,14 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem }) {
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Related Work Order Selector */}
-        <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Related Work Order Reference (Optional Link)
+        <div className="p-3.5 bg-surface-subtle/60 rounded-lg border border-hairline">
+          <label className="block text-xs font-medium text-ink-secondary mb-1.5">
+            Related Work Order Reference (Optional)
           </label>
           <select
             value={formData.workOrderId}
             onChange={handleWorkOrderSelect}
-            className="block w-full rounded-md border border-slate-300 text-base sm:text-xs py-2 px-3 bg-white focus:outline-none focus:ring-1 focus:ring-blue-600 min-h-[40px] sm:min-h-0 cursor-pointer"
+            className="block w-full rounded-md border border-hairline-strong text-[13px] py-2 px-3 bg-surface focus:outline-none focus:ring-1 focus:ring-cobalt-700 min-h-[38px] cursor-pointer"
           >
             <option value="">-- Direct Tender (No Work Order Linked) --</option>
             {workOrders.map((wo) => (
@@ -305,14 +308,14 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem }) {
 
         {/* SD RELEASE & SETTLEMENT DOCUMENTATION PANEL */}
         {isReleasedStatus && (
-          <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/50 space-y-3.5">
+          <div className="p-4 rounded-lg border border-hairline bg-surface-subtle/60 space-y-3.5">
             <div className="flex items-start gap-2.5">
-              <ShieldCheck className="h-5 w-5 text-blue-700 shrink-0 mt-0.5" />
+              <ShieldCheck className="h-4 w-4 text-cobalt-700 shrink-0 mt-0.5" />
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                  Security Release & Settlement Documentation
+                <h4 className="text-xs font-semibold text-ink">
+                  Security Release &amp; Settlement Documentation
                 </h4>
-                <p className="text-[11px] text-slate-600 mt-0.5">
+                <p className="text-[11.5px] text-ink-secondary mt-0.5">
                   Record release reference details and project completion warranty sign-off for audit tracking.
                 </p>
               </div>
@@ -340,7 +343,7 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem }) {
               />
 
               <Input
-                label="Approving Manager / Officer"
+                label="Approving Manager / Authorized Signatory"
                 name="releaseApprovingAuthority"
                 value={formData.releaseApprovingAuthority}
                 onChange={(e) => setFormData({ ...formData, releaseApprovingAuthority: e.target.value })}
@@ -351,54 +354,54 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem }) {
             </div>
 
             {/* Checklist Checkboxes */}
-            <div className="p-3 bg-white rounded-lg border border-slate-200 space-y-2">
-              <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wider block">
+            <div className="p-3.5 bg-surface rounded-md border border-hairline space-y-2.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-secondary block">
                 Settlement Verification Checklist
               </span>
 
-              <label className="flex items-center gap-2.5 cursor-pointer text-xs text-slate-700">
+              <label className="flex items-center gap-2.5 cursor-pointer text-xs text-ink-secondary">
                 <input
                   type="checkbox"
                   checked={formData.dlpClearanceStatus}
                   onChange={(e) => setFormData({ ...formData, dlpClearanceStatus: e.target.checked })}
-                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 h-4 w-4"
+                  className="rounded border-hairline-strong text-cobalt-700 focus:ring-cobalt-700 h-4 w-4"
                 />
-                <span className="font-semibold text-slate-900">
-                  Defect Liability Period / Warranty Cleared <span className="text-rose-500">*</span>
+                <span className="font-medium text-ink">
+                  Defect Liability Period / Warranty Cleared <span className="text-[#A61B1B]">*</span>
                 </span>
-                <span className="text-[11px] text-slate-500">(Maintenance warranty expired without defect)</span>
+                <span className="text-[11px] text-ink-muted">(Maintenance warranty expired without defect)</span>
               </label>
               {errors.dlpClearanceStatus && (
-                <p className="text-xs text-rose-600 ml-6">{errors.dlpClearanceStatus}</p>
+                <p className="text-xs text-[#A61B1B] ml-6">{errors.dlpClearanceStatus}</p>
               )}
 
-              <label className="flex items-center gap-2.5 cursor-pointer text-xs text-slate-700">
+              <label className="flex items-center gap-2.5 cursor-pointer text-xs text-ink-secondary">
                 <input
                   type="checkbox"
                   checked={formData.finalBillPassed}
                   onChange={(e) => setFormData({ ...formData, finalBillPassed: e.target.checked })}
-                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 h-4 w-4"
+                  className="rounded border-hairline-strong text-cobalt-700 focus:ring-cobalt-700 h-4 w-4"
                 />
                 <span>Final Account / Bill Passed and all project recoveries reconciled</span>
               </label>
 
-              <label className="flex items-center gap-2.5 cursor-pointer text-xs text-slate-700">
+              <label className="flex items-center gap-2.5 cursor-pointer text-xs text-ink-secondary">
                 <input
                   type="checkbox"
                   checked={formData.noDuesCertificate}
                   onChange={(e) => setFormData({ ...formData, noDuesCertificate: e.target.checked })}
-                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 h-4 w-4"
+                  className="rounded border-hairline-strong text-cobalt-700 focus:ring-cobalt-700 h-4 w-4"
                 />
                 <span>No Demand / No Dues Certificate on Record from Contractor</span>
               </label>
             </div>
 
             <Input
-              label="Release Clearance Remarks / Dispatch Notes"
+              label="Release Clearance Remarks / Notes"
               name="releaseRemarks"
               value={formData.releaseRemarks}
               onChange={(e) => setFormData({ ...formData, releaseRemarks: e.target.value })}
-              placeholder="e.g. Sanctioned vide Divisional Order No. 421; bank guarantee discharged"
+              placeholder="e.g. Approved vide Release Order No. 421; bank guarantee discharged"
             />
           </div>
         )}

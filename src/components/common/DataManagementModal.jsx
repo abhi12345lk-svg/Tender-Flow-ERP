@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Modal from './Modal';
 import Button from './Button';
-import Badge from './Badge';
 import ConfirmDialog from './ConfirmDialog';
 import {
   Database,
@@ -10,17 +9,6 @@ import {
   RotateCcw,
   CheckCircle2,
   AlertTriangle,
-  HardDrive,
-  FileJson,
-  Layers,
-  Calendar,
-  FileSpreadsheet,
-  FileSignature,
-  Receipt,
-  Network,
-  ShieldCheck,
-  ShieldAlert,
-  Info,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
@@ -52,7 +40,6 @@ export default function DataManagementModal({ isOpen, onClose }) {
     }
   }, [isOpen]);
 
-  // Export JSON Backup
   const handleExportBackup = async () => {
     try {
       setLoading(true);
@@ -73,14 +60,12 @@ export default function DataManagementModal({ isOpen, onClose }) {
     }
   };
 
-  // Trigger File Input for Import
   const handleTriggerImport = () => {
     if (fileInputRef.current) {
       fileInputRef.current.click();
     }
   };
 
-  // Pre-flight Analysis for Imported JSON Backup
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -97,7 +82,7 @@ export default function DataManagementModal({ isOpen, onClose }) {
       addToast({
         type: 'info',
         title: 'Backup Pre-Flight Analyzed',
-        message: `Inspected ${analysis.summary.totalIncoming} records (${analysis.summary.totalToAdd} new, ${analysis.summary.totalCollisions} collisions). Please review before applying.`,
+        message: `Inspected ${analysis.summary.totalIncoming} records (${analysis.summary.totalToAdd} new, ${analysis.summary.totalCollisions} collisions).`,
       });
     } catch (err) {
       addToast({
@@ -111,7 +96,6 @@ export default function DataManagementModal({ isOpen, onClose }) {
     }
   };
 
-  // Execute restore with user-approved collision policy
   const handleExecuteRestore = async (overwriteCollisions) => {
     if (!pendingBackupPayload) return;
     try {
@@ -120,7 +104,7 @@ export default function DataManagementModal({ isOpen, onClose }) {
       addToast({
         type: 'success',
         title: 'Restore Completed',
-        message: `Successfully applied: ${res.added} added, ${res.updated} updated, ${res.skipped} skipped.`,
+        message: `Applied: ${res.added} added, ${res.updated} updated, ${res.skipped} skipped.`,
       });
       setRestoreAnalysis(null);
       setPendingBackupPayload(null);
@@ -141,7 +125,6 @@ export default function DataManagementModal({ isOpen, onClose }) {
     }
   };
 
-  // Restore Baseline Divisional Datasets
   const handleConfirmReset = async () => {
     try {
       setLoading(true);
@@ -156,8 +139,8 @@ export default function DataManagementModal({ isOpen, onClose }) {
       await fetchStats();
       addToast({
         type: 'info',
-        title: 'Baseline Masters Restored',
-        message: 'Local IndexedDB initialized with project enterprise reference standards.',
+        title: 'Default Setup Restored',
+        message: 'Workspace reset with starter Financial Years and Business Units.',
       });
     } catch (err) {
       addToast({
@@ -172,12 +155,12 @@ export default function DataManagementModal({ isOpen, onClose }) {
   };
 
   const modules = [
-    { name: 'Financial Years', key: 'financialYears', count: stats?.financialYears ?? 0, icon: Calendar, color: 'text-blue-600' },
-    { name: 'Work Orders', key: 'workOrders', count: stats?.workOrders ?? 0, icon: FileSpreadsheet, color: 'text-indigo-600' },
-    { name: 'Agreements', key: 'agreements', count: stats?.agreements ?? 0, icon: FileSignature, color: 'text-violet-600' },
-    { name: 'Billing Vouchers', key: 'billing', count: stats?.billing ?? 0, icon: Receipt, color: 'text-emerald-600' },
-    { name: 'Subdivisions', key: 'subdivisions', count: stats?.subdivisions ?? 0, icon: Network, color: 'text-amber-600' },
-    { name: 'FMD / SD Custody', key: 'fmdSd', count: stats?.fmdSd ?? 0, icon: ShieldCheck, color: 'text-rose-600' },
+    { name: 'Financial Years', key: 'financialYears', count: stats?.financialYears ?? 0 },
+    { name: 'Work Orders', key: 'workOrders', count: stats?.workOrders ?? 0 },
+    { name: 'Agreements', key: 'agreements', count: stats?.agreements ?? 0 },
+    { name: 'Billing Vouchers', key: 'billing', count: stats?.billing ?? 0 },
+    { name: 'Subdivisions', key: 'subdivisions', count: stats?.subdivisions ?? 0 },
+    { name: 'FMD / SD Custody', key: 'fmdSd', count: stats?.fmdSd ?? 0 },
   ];
 
   return (
@@ -185,19 +168,16 @@ export default function DataManagementModal({ isOpen, onClose }) {
       <Modal
         isOpen={isOpen}
         onClose={onClose}
-        title="Local Database & Storage Management"
-        subtitle="Manage local IndexedDB persistence, offline backup files, and data restoration."
+        title="Backups &amp; Workspace Storage"
+        subtitle="Saved records overview, backup downloads, and workspace restoration"
         size="lg"
         footer={
-          <div className="flex items-center justify-end w-full">
-            <Button variant="secondary" onClick={onClose}>
-              Close
-            </Button>
-          </div>
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
         }
       >
-        <div className="space-y-6">
-          {/* Hidden File Input for JSON Backup Import */}
+        <div className="space-y-5">
           <input
             type="file"
             ref={fileInputRef}
@@ -206,143 +186,111 @@ export default function DataManagementModal({ isOpen, onClose }) {
             className="hidden"
           />
 
-          {/* Storage Overview Card */}
-          <div className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50/60 to-slate-50 p-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
-                  <Database className="h-5 w-5" />
-                </div>
+          {/* Storage Overview Strip */}
+          <div className="rounded-lg border border-hairline bg-surface-subtle/50 overflow-hidden">
+            <div className="px-4 py-3 border-b border-hairline bg-surface flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <Database className="h-4 w-4 text-cobalt-700 shrink-0" />
                 <div>
-                  <h4 className="text-sm font-bold text-slate-900">
-                    IndexedDB Local Storage (Dexie.js)
+                  <h4 className="text-[13px] font-semibold text-ink leading-tight">
+                    Device Storage
                   </h4>
-                  <p className="text-xs text-slate-500">
-                    Database: <span className="font-mono text-slate-700">TenderFlowERP_DB</span> • Browser Persisted
-                  </p>
+                  <p className="text-[11px] text-ink-muted">Saved securely on this device &middot; Works offline</p>
                 </div>
               </div>
-              <Badge variant="success">Active (Offline-First)</Badge>
+              <div className="text-right">
+                <span className="font-mono text-base font-semibold tabular-nums text-ink block leading-none">
+                  {stats?.total ?? 0}
+                </span>
+                <span className="text-[10.5px] text-ink-muted">total records</span>
+              </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {modules.map((m) => {
-                const Icon = m.icon;
-                return (
-                  <div key={m.key} className="rounded-lg border border-slate-200/80 bg-white p-3 shadow-2xs">
-                    <div className="flex items-center justify-between">
-                      <Icon className={`h-4 w-4 ${m.color}`} />
-                      <span className="text-base font-extrabold text-slate-800">
-                        {m.count}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[11px] font-medium text-slate-500 truncate">
-                      {m.name}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="mt-3 pt-3 border-t border-slate-200/60 flex items-center justify-between text-xs text-slate-600">
-              <span>Total Local Records:</span>
-              <strong className="text-sm text-blue-700">{stats?.total ?? 0} records</strong>
+            <div className="grid grid-cols-2 sm:grid-cols-3 divide-x divide-y divide-hairline bg-surface">
+              {modules.map((m) => (
+                <div key={m.key} className="px-4 py-3 flex items-baseline justify-between gap-2">
+                  <span className="text-xs text-ink-secondary truncate">{m.name}</span>
+                  <span className="font-mono text-sm font-semibold tabular-nums text-ink">
+                    {m.count}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
 
-          {/* Action Tools: Export, Import, Reset */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {/* Export JSON */}
-            <div className="rounded-xl border border-slate-200 bg-white p-4 flex flex-col justify-between">
+          {/* Portability Actions List */}
+          <div className="rounded-lg border border-hairline divide-y divide-hairline bg-surface">
+            <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 mb-2.5">
-                  <Download className="h-4 w-4" />
-                </div>
-                <h5 className="text-xs font-bold text-slate-900">Export Backup</h5>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Download all 6 modules as a timestamped JSON file for offline backup.
+                <h5 className="text-[13px] font-medium text-ink">Download Full Backup</h5>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  Save a copy of all six modules to a portable backup file.
                 </p>
               </div>
-              <div className="mt-4">
-                <Button
-                  variant="primary"
-                  size="sm"
-                  icon={Download}
-                  onClick={handleExportBackup}
-                  disabled={loading}
-                  className="w-full"
-                >
-                  Export JSON
-                </Button>
-              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={Download}
+                onClick={handleExportBackup}
+                disabled={loading}
+                className="shrink-0 w-full sm:w-auto"
+              >
+                Export Backup
+              </Button>
             </div>
 
-            {/* Import JSON */}
-            <div className="rounded-xl border border-slate-200 bg-white p-4 flex flex-col justify-between">
+            <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700 mb-2.5">
-                  <Upload className="h-4 w-4" />
-                </div>
-                <h5 className="text-xs font-bold text-slate-900">Restore Backup</h5>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Select a TenderFlow JSON backup file to restore records into IndexedDB.
+                <h5 className="text-[13px] font-medium text-ink">Restore from Backup</h5>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  Check any TenderFlow backup file for new or matching records before restoring.
                 </p>
               </div>
-              <div className="mt-4">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  icon={Upload}
-                  onClick={handleTriggerImport}
-                  disabled={loading}
-                  className="w-full"
-                >
-                  Import JSON
-                </Button>
-              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={Upload}
+                onClick={handleTriggerImport}
+                disabled={loading}
+                className="shrink-0 w-full sm:w-auto"
+              >
+                Import Backup
+              </Button>
             </div>
 
-            {/* Restore Official Baseline Masters */}
-            <div className="rounded-xl border border-slate-200 bg-white p-4 flex flex-col justify-between">
+            <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700 mb-2.5">
-                  <RotateCcw className="h-4 w-4" />
-                </div>
-                <h5 className="text-xs font-bold text-slate-900">Restore Baseline Masters</h5>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Re-initialize local database with official PWD Division 1 baseline master records.
+                <h5 className="text-[13px] font-medium text-ink">Reset Starter Data</h5>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  Reset device storage with default Financial Years and Business Units.
                 </p>
               </div>
-              <div className="mt-4">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={RotateCcw}
-                  onClick={() => setResetConfirmOpen(true)}
-                  disabled={loading}
-                  className="w-full text-slate-700 hover:text-amber-800"
-                >
-                  Restore Baseline
-                </Button>
-              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={RotateCcw}
+                onClick={() => setResetConfirmOpen(true)}
+                disabled={loading}
+                className="shrink-0 w-full sm:w-auto text-[#804E0D] hover:bg-[#FCF6E8]"
+              >
+                Reset Starter Data
+              </Button>
             </div>
           </div>
         </div>
       </Modal>
 
-      {/* Reset Confirmation Dialog */}
       <ConfirmDialog
         isOpen={resetConfirmOpen}
         onClose={() => setResetConfirmOpen(false)}
         onConfirm={handleConfirmReset}
-        title="Restore Baseline Divisional Master Datasets?"
-        message="This administrative action will re-initialize your local database with official baseline standards for PWD Division 1. Ensure you have exported a verified JSON backup before proceeding. Are you sure you want to proceed?"
-        confirmText="Yes, Restore Masters"
+        title="Reset Starter Data?"
+        message="This clears current workspace records and restores default Financial Years and Business Units. Export a backup first if you want to keep existing records."
+        confirmText="Reset Data"
         cancelText="Cancel"
         variant="warning"
       />
 
-      {/* Pre-Flight Backup Comparison & Review Modal */}
       {restoreAnalysis && (
         <Modal
           isOpen={Boolean(restoreAnalysis)}
@@ -350,13 +298,13 @@ export default function DataManagementModal({ isOpen, onClose }) {
             setRestoreAnalysis(null);
             setPendingBackupPayload(null);
           }}
-          title="Restore Pre-Flight Comparison & Safety Review"
-          subtitle={`Inspect records from ${restoreAnalysis.app || 'Backup'} (${restoreAnalysis.format || 'JSON'}) before committing to IndexedDB.`}
+          title="Backup Preview &amp; Check"
+          subtitle={`Reviewing ${restoreAnalysis.app || 'Backup File'} before saving changes`}
           size="lg"
           footer={
             <div className="flex flex-col sm:flex-row items-center justify-between w-full gap-2.5">
-              <span className="text-xs text-slate-500">
-                Safe restore preserves existing local records via ACID rollback transaction.
+              <span className="text-[11px] text-ink-muted">
+                Safe restore: existing data stays intact unless you choose Overwrite.
               </span>
               <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
                 <Button
@@ -387,7 +335,7 @@ export default function DataManagementModal({ isOpen, onClose }) {
                     disabled={loading}
                     icon={AlertTriangle}
                   >
-                    Overwrite Collisions ({restoreAnalysis.summary.totalCollisions})
+                    Overwrite ({restoreAnalysis.summary.totalCollisions})
                   </Button>
                 )}
               </div>
@@ -395,72 +343,70 @@ export default function DataManagementModal({ isOpen, onClose }) {
           }
         >
           <div className="space-y-4">
-            {/* Metric Summary Badges */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <div className="p-2.5 rounded-lg border border-slate-200 bg-slate-50">
-                <span className="text-[10px] uppercase font-bold text-slate-500 block">Total Incoming</span>
-                <span className="text-lg font-black text-slate-900">{restoreAnalysis.summary.totalIncoming}</span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 border border-hairline rounded-lg divide-x divide-y sm:divide-y-0 divide-hairline bg-surface">
+              <div className="p-3">
+                <span className="text-[11px] text-ink-muted block">Incoming</span>
+                <span className="font-mono text-lg font-semibold tabular-nums text-ink">
+                  {restoreAnalysis.summary.totalIncoming}
+                </span>
               </div>
-              <div className="p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/70">
-                <span className="text-[10px] uppercase font-bold text-emerald-700 block">New Records</span>
-                <span className="text-lg font-black text-emerald-700">+{restoreAnalysis.summary.totalToAdd}</span>
+              <div className="p-3">
+                <span className="text-[11px] text-ink-muted block">New Records</span>
+                <span className="font-mono text-lg font-semibold tabular-nums text-[#15573B]">
+                  +{restoreAnalysis.summary.totalToAdd}
+                </span>
               </div>
-              <div className="p-2.5 rounded-lg border border-amber-200 bg-amber-50/70">
-                <span className="text-[10px] uppercase font-bold text-amber-700 block">Collisions</span>
-                <span className="text-lg font-black text-amber-800">{restoreAnalysis.summary.totalCollisions}</span>
+              <div className="p-3">
+                <span className="text-[11px] text-ink-muted block">Collisions</span>
+                <span className="font-mono text-lg font-semibold tabular-nums text-[#804E0D]">
+                  {restoreAnalysis.summary.totalCollisions}
+                </span>
               </div>
-              <div className="p-2.5 rounded-lg border border-slate-200 bg-white">
-                <span className="text-[10px] uppercase font-bold text-slate-500 block">Identical</span>
-                <span className="text-lg font-black text-slate-600">{restoreAnalysis.summary.totalIdentical}</span>
+              <div className="p-3">
+                <span className="text-[11px] text-ink-muted block">Identical</span>
+                <span className="font-mono text-lg font-semibold tabular-nums text-ink-secondary">
+                  {restoreAnalysis.summary.totalIdentical}
+                </span>
               </div>
             </div>
 
-            {/* Collision Warning Banner */}
             {restoreAnalysis.summary.totalCollisions > 0 && (
-              <div className="p-3.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 flex items-start gap-3">
-                <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-                <div className="text-xs">
-                  <h4 className="font-bold uppercase tracking-wider text-amber-900">Collision Warning Detected</h4>
-                  <p className="mt-0.5 text-amber-800 leading-relaxed">
-                    {restoreAnalysis.summary.totalCollisions} incoming record(s) share identical keys with existing local records, but have differing values. Clicking <strong>"Add New Only"</strong> will safely insert new items while leaving your existing records untouched.
-                  </p>
+              <div className="p-3 rounded-md border border-hairline border-l-[3px] border-l-[#B45309] bg-[#FCF6E8]/60 flex items-start gap-2.5 text-xs">
+                <AlertTriangle className="h-4 w-4 text-[#804E0D] shrink-0 mt-0.5" />
+                <div className="text-ink-secondary leading-relaxed">
+                  <strong className="text-ink">
+                    {restoreAnalysis.summary.totalCollisions} record(s) conflict with existing keys.
+                  </strong>{' '}
+                  Choose <em>Add New Only</em> to insert non-conflicting entries while keeping existing local records untouched.
                 </div>
               </div>
             )}
 
-            {/* Six-Module Pre-Flight Breakdown Table */}
-            <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
-              <div className="bg-slate-50 px-3.5 py-2 border-b border-slate-200 text-xs font-bold text-slate-700 uppercase tracking-wider">
-                Module Breakdown
-              </div>
+            <div className="border border-hairline rounded-lg overflow-hidden bg-surface">
               <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50/80 text-slate-500 border-b border-slate-100 font-semibold">
+                <thead className="bg-surface-subtle text-ink-secondary border-b border-hairline text-[11px] uppercase tracking-[0.05em]">
                   <tr>
-                    <th className="px-3.5 py-2">Module</th>
-                    <th className="px-3 py-2 text-center">Incoming</th>
-                    <th className="px-3 py-2 text-center text-emerald-700">To Add</th>
-                    <th className="px-3 py-2 text-center text-amber-700">Collisions</th>
-                    <th className="px-3 py-2 text-center text-slate-500">Identical</th>
+                    <th className="px-3.5 py-2 font-medium">Module</th>
+                    <th className="px-3 py-2 font-medium text-right">Incoming</th>
+                    <th className="px-3 py-2 font-medium text-right">New</th>
+                    <th className="px-3 py-2 font-medium text-right">Collisions</th>
+                    <th className="px-3 py-2 font-medium text-right">Identical</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-hairline">
                   {Object.entries(restoreAnalysis.modules).map(([modKey, mod]) => (
-                    <tr key={modKey} className="hover:bg-slate-50/50">
-                      <td className="px-3.5 py-2 font-medium text-slate-800">{mod.label}</td>
-                      <td className="px-3 py-2 text-center font-bold text-slate-700">{mod.incomingCount}</td>
-                      <td className="px-3 py-2 text-center font-bold text-emerald-700">
+                    <tr key={modKey} className="hover:bg-surface-hover">
+                      <td className="px-3.5 py-2 font-medium text-ink">{mod.label}</td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums text-ink-secondary">
+                        {mod.incomingCount}
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums text-[#15573B] font-medium">
                         {mod.toAdd.length > 0 ? `+${mod.toAdd.length}` : '—'}
                       </td>
-                      <td className="px-3 py-2 text-center font-bold text-amber-700">
-                        {mod.collisions.length > 0 ? (
-                          <span className="inline-flex items-center gap-1 text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded font-mono">
-                            {mod.collisions.length}
-                          </span>
-                        ) : (
-                          '—'
-                        )}
+                      <td className="px-3 py-2 text-right font-mono tabular-nums text-[#804E0D] font-medium">
+                        {mod.collisions.length > 0 ? mod.collisions.length : '—'}
                       </td>
-                      <td className="px-3 py-2 text-center text-slate-400">
+                      <td className="px-3 py-2 text-right font-mono tabular-nums text-ink-muted">
                         {mod.identical.length > 0 ? mod.identical.length : '—'}
                       </td>
                     </tr>
@@ -472,14 +418,13 @@ export default function DataManagementModal({ isOpen, onClose }) {
         </Modal>
       )}
 
-      {/* Explicit Overwrite Confirmation Dialog */}
       <ConfirmDialog
         isOpen={overwriteConfirmOpen}
         onClose={() => setOverwriteConfirmOpen(false)}
         onConfirm={() => handleExecuteRestore(true)}
-        title="Confirm Overwriting Colliding Records?"
-        message={`Are you sure you want to overwrite ${restoreAnalysis?.summary?.totalCollisions ?? 0} existing records in IndexedDB with values from this backup file? Existing values will be replaced.`}
-        confirmText="Yes, Overwrite Collisions"
+        title="Overwrite Matching Records?"
+        message={`This will replace ${restoreAnalysis?.summary?.totalCollisions ?? 0} existing record(s) with values from the backup file.`}
+        confirmText="Overwrite Records"
         cancelText="Cancel"
         variant="danger"
       />

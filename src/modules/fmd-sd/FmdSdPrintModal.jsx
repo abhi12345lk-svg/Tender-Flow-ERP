@@ -51,14 +51,14 @@ export default function FmdSdPrintModal({ isOpen, onClose, fmdItem }) {
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 w-full">
           {/* Language Selection Toggle */}
           <div className="flex items-center justify-center sm:justify-start gap-2">
-            <Languages className="h-4 w-4 text-blue-600 shrink-0" />
-            <span className="text-xs font-semibold text-slate-700">Language:</span>
-            <div className="inline-flex rounded-lg border border-slate-300 p-0.5 bg-slate-100 text-xs">
+            <Languages className="h-4 w-4 text-cobalt-700 shrink-0" />
+            <span className="text-xs font-medium text-ink-secondary">Language:</span>
+            <div className="inline-flex rounded-md border border-hairline-strong p-0.5 bg-surface-subtle text-xs">
               <button
                 type="button"
                 onClick={() => setLanguage('en')}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                  !isHindi ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                className={`px-2.5 py-1 rounded font-medium transition-colors ${
+                  !isHindi ? 'bg-surface text-ink shadow-hairline' : 'text-ink-secondary hover:text-ink'
                 }`}
               >
                 English
@@ -66,8 +66,8 @@ export default function FmdSdPrintModal({ isOpen, onClose, fmdItem }) {
               <button
                 type="button"
                 onClick={() => setLanguage('hi')}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                  isHindi ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                className={`px-2.5 py-1 rounded font-medium transition-colors ${
+                  isHindi ? 'bg-surface text-ink shadow-hairline' : 'text-ink-secondary hover:text-ink'
                 }`}
               >
                 हिंदी (Hindi)
@@ -98,16 +98,6 @@ export default function FmdSdPrintModal({ isOpen, onClose, fmdItem }) {
       }
     >
       <div className="space-y-4">
-        {/* Step 3 Document Status Banner */}
-        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 flex items-center justify-between no-print">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-            <span>
-              <strong>Bilingual FMD / SD Workflow Active:</strong> Hindi & English printable custody certificate and server-side Microsoft Word (.doc) generation with Unicode text rendering are operational.
-            </span>
-          </div>
-        </div>
-
         {/* Printable Sheet */}
         <div
           id="printable-document"
@@ -115,10 +105,10 @@ export default function FmdSdPrintModal({ isOpen, onClose, fmdItem }) {
         >
           {/* Official Header */}
           <div className="text-center border-b-2 border-slate-900 pb-4">
-            <h2 className="text-xs sm:text-sm font-bold uppercase tracking-widest text-slate-700">
+            <h2 className="text-xs sm:text-sm font-bold uppercase tracking-widest text-slate-600">
               {isHindi
                 ? 'अनुबंध एवं निर्माण प्रबंधन प्रणाली'
-                : 'CONTRACT & PROJECT MANAGEMENT ENTERPRISE'}
+                : 'TENDERFLOW ERP · WORKS & CONTRACT MANAGEMENT'}
             </h2>
             <h3 className="text-sm sm:text-base font-extrabold uppercase mt-1">
               {isHindi
@@ -127,8 +117,8 @@ export default function FmdSdPrintModal({ isOpen, onClose, fmdItem }) {
             </h3>
             <p className="text-xs text-slate-600 mt-0.5">
               {isHindi
-                ? 'प्रबंधन एवं वित्त प्रभाग | प्रपत्र संख्या: TF-SD/2024'
-                : 'Finance & Contracts Division | Document Ref: TF-SD/2024'}
+                ? 'वित्त एवं अनुबंध प्रभाग | संदर्भ प्रपत्र: TF-SD/01'
+                : 'Finance & Contracts Administration | Ref Form: TF-SD/01'}
             </p>
           </div>
 
@@ -215,14 +205,14 @@ export default function FmdSdPrintModal({ isOpen, onClose, fmdItem }) {
                 <p>
                   This is to certify that the Security Deposit (SD) amounting to <strong>{formatCurrency(fmdItem.sdAmount)}</strong> and 
                   the designated FMD instrument submitted by contractor <strong>{fmdItem.contractorName}</strong> for the work 
-                  "<em>{fmdItem.tenderTitle}</em>" (Tender Ref: {fmdItem.tenderNumber}) has been verified and deposited under official departmental custody.
+                  "<em>{fmdItem.tenderTitle}</em>" (Tender Ref: {fmdItem.tenderNumber}) has been verified and recorded under custody register.
                 </p>
                 <p>
                   2. The instrument bearing reference <strong>{fmdItem.instrumentReference || 'BG/FDR'}</strong> issued by 
-                  {fmdItem.bankName || 'Scheduled Commercial Bank'} has been verified through independent bank confirmation in accordance with Commercial Financial Rules.
+                  {fmdItem.bankName || 'Scheduled Commercial Bank'} has been verified through bank confirmation in accordance with company financial controls.
                 </p>
                 <p>
-                  3. The aforementioned SD / FMD shall remain pledged and valid through the contract duration and defect liability period, and shall only be released upon formal sanction by the Project Director / Authorised Authority.
+                  3. The aforementioned SD / FMD shall remain pledged and valid through the contract duration and defect liability period, and shall only be released upon formal approval by the Project Director / Authorized Signatory.
                 </p>
               </>
             )}
@@ -231,7 +221,7 @@ export default function FmdSdPrintModal({ isOpen, onClose, fmdItem }) {
           {/* Editable Document Entry Point Note */}
           <div className="no-print pt-2">
             <label className="block text-xs font-semibold text-slate-600 mb-1">
-              {isHindi ? 'अतिरिक्त टिप्पणी / आदेश प्रविष्टि (वैकल्पिक):' : 'Additional Officer Notes / Endorsement (Optional):'}
+              {isHindi ? 'अतिरिक्त टिप्पणी / नोट्स (वैकल्पिक):' : 'Custody Endorsement / Notes (Optional):'}
             </label>
             <input
               type="text"

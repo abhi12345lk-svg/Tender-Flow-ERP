@@ -46,7 +46,7 @@ async function request(endpoint, options = {}) {
     return result;
   } catch (err) {
     if (err.name === 'TypeError' && err.message.includes('fetch')) {
-      const networkError = new Error('Backend server is currently offline or unreachable at ' + API_BASE_URL);
+      const networkError = new Error('Cloud sync server is currently offline or unreachable.');
       networkError.isNetworkError = true;
       throw networkError;
     }

@@ -1,10 +1,10 @@
 /**
  * TenderFlow ERP — Work Order Amendment History & Baseline Preservation Service
  *
- * Implements strict government contracting safeguards:
+ * Implements strict contract change-control safeguards:
  * 1. Preserves original sanctioned baseline amount and stipulated completion date forever.
  * 2. Records all proposed revisions, reasons, reference dispatches, and dates in an immutable history.
- * 3. Keeps amendment workflow strictly in "Pending Departmental Approval" state.
+ * 3. Keeps amendment workflow strictly in pending approval state until formally authorized.
  * 4. NEVER silently overwrites historical baseline values.
  */
 
@@ -81,8 +81,8 @@ export const createProposedAmendment = (workOrder, amendmentInput) => {
     proposedCompletionDate: amendmentInput.proposedCompletionDate || workOrder.stipulatedDateOfCompletion || '',
     timeExtensionDays: Number(amendmentInput.timeExtensionDays) || 0,
     status: 'Pending Departmental Approval',
-    approvalStatusText: 'Pending Competent Authority (SE / CE) Confirmation',
-    submittedBy: String(amendmentInput.submittedBy || 'Assistant Engineer / Executive Engineer').trim(),
+    approvalStatusText: 'Pending Authorized Signatory Confirmation',
+    submittedBy: String(amendmentInput.submittedBy || 'Project Manager / Operations Lead').trim(),
     remarks: String(amendmentInput.remarks || '').trim(),
     createdAt: new Date().toISOString(),
   };

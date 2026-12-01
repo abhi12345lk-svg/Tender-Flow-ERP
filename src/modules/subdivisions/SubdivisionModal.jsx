@@ -39,7 +39,7 @@ export default function SubdivisionModal({ isOpen, onClose, onSave, editingSubdi
   const validate = () => {
     const errs = {};
     if (!formData.name.trim()) {
-      errs.name = 'Subdivision Name is required';
+      errs.name = 'Business Unit / Subdivision Name is required';
     }
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -56,8 +56,8 @@ export default function SubdivisionModal({ isOpen, onClose, onSave, editingSubdi
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={editingSubdivision ? 'Edit Subdivision' : 'Add New Subdivision'}
-      subtitle="Define administrative subdivision unit for Work Order and Billing associations"
+      title={editingSubdivision ? 'Edit Business Unit' : 'Add Business Unit / Subdivision'}
+      subtitle="Define organizational operating unit for Work Order and Billing routing"
       size="md"
       footer={
         <>
@@ -65,31 +65,31 @@ export default function SubdivisionModal({ isOpen, onClose, onSave, editingSubdi
             Cancel
           </Button>
           <Button variant="primary" onClick={handleSubmit} className="w-full sm:w-auto shadow-sm">
-            {editingSubdivision ? 'Save Changes' : 'Add Subdivision'}
+            {editingSubdivision ? 'Save Changes' : 'Create Business Unit'}
           </Button>
         </>
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
-          label="Subdivision Name"
+          label="Business Unit / Subdivision Name"
           name="name"
-          placeholder="e.g. Subdivision I (Civil & Buildings)"
+          placeholder="e.g. Civil Infrastructure Division I"
           value={formData.name}
           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
           required
           error={errors.name}
-          helperText="Administrative sub-unit name"
+          helperText="Operational unit name"
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <Input
-            label="Subdivision Code"
+            label="Unit Code"
             name="code"
-            placeholder="e.g. SD-CIVIL-01"
+            placeholder="e.g. UNIT-CIVIL-01"
             value={formData.code}
             onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-            helperText="Internal departmental code"
+            helperText="Unique internal reference code"
           />
 
           <Select
@@ -105,18 +105,18 @@ export default function SubdivisionModal({ isOpen, onClose, onSave, editingSubdi
         </div>
 
         <Input
-          label="Assistant Engineer / In-Charge"
+          label="Unit Lead / In-Charge"
           name="inCharge"
-          placeholder="e.g. Er. Suresh Verma, A.E."
+          placeholder="e.g. Suresh Verma, Project Manager"
           value={formData.inCharge}
           onChange={(e) => setFormData({ ...formData, inCharge: e.target.value })}
-          helperText="Responsible field officer"
+          helperText="Responsible operations lead"
         />
 
         <Input
-          label="Office Location / Campus"
+          label="Office Location / Site Campus"
           name="location"
-          placeholder="e.g. Central Division Complex"
+          placeholder="e.g. Regional Operations Center"
           value={formData.location}
           onChange={(e) => setFormData({ ...formData, location: e.target.value })}
         />

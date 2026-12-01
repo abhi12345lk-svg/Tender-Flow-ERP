@@ -5,7 +5,7 @@ import Select from '../../components/common/Select';
 import Button from '../../components/common/Button';
 import { useApp } from '../../context/AppContext';
 
-export default function AgreementModal({ isOpen, onClose, onSave, editingAgreement }) {
+export default function AgreementModal({ isOpen, onClose, onSave, editingAgreement, initialWorkOrderId = '' }) {
   const { workOrders } = useApp();
 
   const [formData, setFormData] = useState({
@@ -14,7 +14,7 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
     workOrderNumber: '',
     tenderNumber: '',
     contractorName: '',
-    templateType: 'Standard PWD Contract Form F-2 (Lump Sum)',
+    templateType: 'EPC Turnkey Infrastructure Contract Template',
     agreementDate: new Date().toISOString().split('T')[0],
     stampDutyNumber: '',
     stampDutyAmount: '',
@@ -34,7 +34,7 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
         workOrderNumber: editingAgreement.workOrderNumber || '',
         tenderNumber: editingAgreement.tenderNumber || '',
         contractorName: editingAgreement.contractorName || '',
-        templateType: editingAgreement.templateType || 'Standard PWD Contract Form F-2 (Lump Sum)',
+        templateType: editingAgreement.templateType || 'EPC Turnkey Infrastructure Contract Template',
         agreementDate: editingAgreement.agreementDate || '',
         stampDutyNumber: editingAgreement.stampDutyNumber || '',
         stampDutyAmount: editingAgreement.stampDutyAmount ?? '',
@@ -44,25 +44,28 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
         content: editingAgreement.content || '',
       });
     } else {
-      const defaultWo = workOrders[0];
+      const defaultWo =
+        (initialWorkOrderId &&
+          workOrders.find((w) => w.id === initialWorkOrderId || w._id === initialWorkOrderId)) ||
+        workOrders[0];
       setFormData({
         agreementNumber: `AGR/${new Date().getFullYear()}/${Math.floor(100 + Math.random() * 900)}`,
-        workOrderId: defaultWo?.id || '',
+        workOrderId: defaultWo?._id || defaultWo?.id || '',
         workOrderNumber: defaultWo?.workOrderNumber || '',
         tenderNumber: defaultWo?.tenderNumber || '',
         contractorName: defaultWo?.contractorName || '',
         templateType: 'EPC Turnkey Infrastructure Contract Template',
         agreementDate: new Date().toISOString().split('T')[0],
-        stampDutyNumber: 'E-STAMP-DL24-' + Math.floor(100000 + Math.random() * 900000),
+        stampDutyNumber: 'E-STAMP-' + new Date().getFullYear() + '-' + Math.floor(100000 + Math.random() * 900000),
         stampDutyAmount: 15000,
         status: 'Active',
         clausesCount: 40,
         documentTitle: defaultWo ? `Agreement for ${defaultWo.title}` : '',
-        content: `ARTICLES OF AGREEMENT executed between Principal Employer and Contractor for execution of works in accordance with sanctioned specifications, engineering standards, and contract conditions.`,
+        content: `ARTICLES OF AGREEMENT executed between the Client Entity and Contractor for execution of works in accordance with sanctioned specifications, engineering standards, and commercial contract conditions.`,
       });
     }
     setErrors({});
-  }, [editingAgreement, isOpen, workOrders]);
+  }, [editingAgreement, isOpen, workOrders, initialWorkOrderId]);
 
   const handleWorkOrderSelect = (e) => {
     const selectedId = e.target.value;
@@ -133,15 +136,15 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Related Work Order Selector */}
-        <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Select Related Work Order <span className="text-rose-500">*</span>
+        <div className="p-3.5 bg-surface-subtle/60 rounded-lg border border-hairline">
+          <label className="block text-xs font-medium text-ink-secondary mb-1.5">
+            Related Work Order <span className="text-[#A61B1B]">*</span>
           </label>
           <select
             value={formData.workOrderId}
             onChange={handleWorkOrderSelect}
-            className={`block w-full rounded-md border text-base sm:text-xs py-2 px-3 bg-white focus:outline-none focus:ring-1 focus:ring-blue-600 min-h-[40px] sm:min-h-0 cursor-pointer ${
-              errors.workOrderId ? 'border-rose-400 bg-rose-50/20' : 'border-slate-300'
+            className={`block w-full rounded-md border text-[13px] py-2 px-3 bg-surface focus:outline-none focus:ring-1 focus:ring-cobalt-700 min-h-[38px] cursor-pointer ${
+              errors.workOrderId ? 'border-[#D98282] bg-[#FDF7F7]' : 'border-hairline-strong'
             }`}
           >
             <option value="">-- Choose Work Order to Bind Agreement --</option>
@@ -151,17 +154,17 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
               </option>
             ))}
           </select>
-          {errors.workOrderId && <p className="mt-1 text-xs text-rose-600">{errors.workOrderId}</p>}
+          {errors.workOrderId && <p className="mt-1 text-xs text-[#A61B1B]">{errors.workOrderId}</p>}
 
           {formData.workOrderId && (
-            <div className="mt-2.5 pt-2 border-t border-slate-200 text-xs flex flex-wrap gap-4 text-slate-600">
+            <div className="mt-2.5 pt-2 border-t border-hairline text-xs flex flex-wrap gap-4 text-ink-secondary">
               <div>
-                <span className="font-semibold text-slate-700">Contractor: </span>
-                <span className="text-slate-900">{formData.contractorName}</span>
+                <span className="text-ink-muted">Contractor: </span>
+                <span className="font-medium text-ink">{formData.contractorName}</span>
               </div>
               <div>
-                <span className="font-semibold text-slate-700">Tender Number: </span>
-                <span className="font-mono text-slate-900">{formData.tenderNumber}</span>
+                <span className="text-ink-muted">Tender: </span>
+                <span className="font-mono text-ink">{formData.tenderNumber}</span>
               </div>
             </div>
           )}
@@ -239,17 +242,17 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
         {/* Document Editing / Formatting Entry Point */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-              Document Text & Clauses Entry Point
+            <label className="block text-xs font-medium text-ink-secondary">
+              Contract Clauses &amp; Terms
             </label>
-            <span className="text-[11px] text-slate-500">Editable Contract Clauses</span>
+            <span className="text-[11px] text-ink-muted">Editable Clause Body</span>
           </div>
           <textarea
             rows={5}
             value={formData.content}
             onChange={(e) => setFormData({ ...formData, content: e.target.value })}
             placeholder="Enter standard clauses, terms of execution, penalty covenants..."
-            className="block w-full rounded-md border border-slate-300 text-xs p-3 font-mono leading-relaxed focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600 bg-white"
+            className="block w-full rounded-md border border-hairline-strong text-xs p-3 font-mono leading-relaxed focus:border-cobalt-700 focus:outline-none focus:ring-1 focus:ring-cobalt-700 bg-surface text-ink"
           />
         </div>
       </form>

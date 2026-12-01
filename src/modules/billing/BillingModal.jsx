@@ -8,7 +8,7 @@ import { calculateBillingBreakdown, DEFAULT_BILLING_RATES } from '../../services
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { Calculator, AlertCircle, Percent, Info, ShieldAlert } from 'lucide-react';
 
-export default function BillingModal({ isOpen, onClose, onSave, editingBilling }) {
+export default function BillingModal({ isOpen, onClose, onSave, editingBilling, initialWorkOrderId = '' }) {
   const { workOrders, subdivisions } = useApp();
 
   const [formData, setFormData] = useState({
@@ -65,11 +65,14 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling }
         remarks: editingBilling.remarks || '',
       });
     } else {
-      const defaultWo = workOrders[0];
+      const defaultWo =
+        (initialWorkOrderId &&
+          workOrders.find((w) => w.id === initialWorkOrderId || w._id === initialWorkOrderId)) ||
+        workOrders[0];
       setFormData({
         invoiceNumber: `RA-0${Math.floor(1 + Math.random() * 9)}/TF/${new Date().getFullYear()}`,
         invoiceDate: new Date().toISOString().split('T')[0],
-        workOrderId: defaultWo?.id || '',
+        workOrderId: defaultWo?._id || defaultWo?.id || '',
         workOrderNumber: defaultWo?.workOrderNumber || '',
         tenderNumber: defaultWo?.tenderNumber || '',
         contractorName: defaultWo?.contractorName || '',
@@ -92,7 +95,7 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling }
       });
     }
     setErrors({});
-  }, [editingBilling, isOpen, workOrders, subdivisions]);
+  }, [editingBilling, isOpen, workOrders, subdivisions, initialWorkOrderId]);
 
   const handleWorkOrderSelect = (e) => {
     const selectedId = e.target.value;
@@ -196,7 +199,7 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling }
       isOpen={isOpen}
       onClose={onClose}
       title={editingBilling ? 'Edit Bill Record' : 'Create Running Account / Final Bill'}
-      subtitle="Government contractor invoice scrutiny, GST validation, and statutory deductions"
+      subtitle="Contractor invoice valuation, GST calculation, and statutory or contractual deductions"
       size="xl"
       footer={
         <>
@@ -211,16 +214,16 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling }
     >
       <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
         {/* Related Work Order & Subdivision Association */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 p-3 bg-slate-50 rounded-lg border border-slate-200">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 p-3.5 bg-surface-subtle/60 rounded-lg border border-hairline">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Related Work Order <span className="text-rose-500">*</span>
+            <label className="block text-xs font-medium text-ink-secondary mb-1.5">
+              Related Work Order <span className="text-[#A61B1B]">*</span>
             </label>
             <select
               value={formData.workOrderId}
               onChange={handleWorkOrderSelect}
-              className={`block w-full rounded-md border text-base sm:text-xs py-2 px-3 bg-white focus:outline-none focus:ring-1 focus:ring-blue-600 min-h-[40px] sm:min-h-0 cursor-pointer ${
-                errors.workOrderId ? 'border-rose-400 bg-rose-50/20' : 'border-slate-300'
+              className={`block w-full rounded-md border text-[13px] py-2 px-3 bg-surface focus:outline-none focus:ring-1 focus:ring-cobalt-700 min-h-[38px] cursor-pointer ${
+                errors.workOrderId ? 'border-[#D98282] bg-[#FDF7F7]' : 'border-hairline-strong'
               }`}
             >
               <option value="">-- Select Sanctioned Work Order --</option>
@@ -230,11 +233,11 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling }
                 </option>
               ))}
             </select>
-            {errors.workOrderId && <p className="mt-1 text-xs text-rose-600">{errors.workOrderId}</p>}
+            {errors.workOrderId && <p className="mt-1 text-xs text-[#A61B1B]">{errors.workOrderId}</p>}
           </div>
 
           <Select
-            label="Subdivision Association"
+            label="Business Unit / Subdivision"
             name="subdivisionId"
             value={formData.subdivisionId}
             onChange={handleSubdivisionChange}
@@ -242,7 +245,7 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling }
               value: s.id,
               label: s.name,
             }))}
-            placeholder="Select Subdivision"
+            placeholder="Select Business Unit"
           />
         </div>
 
@@ -283,23 +286,23 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling }
             type="date"
             value={formData.dateOfHandover}
             onChange={(e) => setFormData({ ...formData, dateOfHandover: e.target.value })}
-            helperText="Formal department handover"
+            helperText="Site completion handover"
           />
         </div>
 
         {/* Amount, GST, and Total Calculation */}
-        <div className="p-3.5 sm:p-4 rounded-xl border border-blue-200 bg-blue-50/40 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
-              <Calculator className="h-4 w-4 text-blue-700" />
-              Bill Valuation & Configurable GST
+        <div className="p-4 rounded-lg border border-hairline bg-surface-subtle/50 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-hairline pb-2">
+            <h4 className="text-xs font-semibold text-ink flex items-center gap-1.5">
+              <Calculator className="h-3.5 w-3.5 text-cobalt-700" />
+              Bill Valuation &amp; GST
             </h4>
-            <span className="text-[11px] text-blue-700 font-medium">
-              Tax Assumption: CGST (50%) + SGST (50%)
+            <span className="text-[11px] font-mono text-ink-muted">
+              CGST (50%) + SGST (50%)
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <Input
               label="Basic Bill Amount (Excl. GST)"
               name="amount"
@@ -314,7 +317,7 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling }
             />
 
             <Input
-              label="Configurable GST Rate (%)"
+              label="GST Rate (%)"
               name="gstRate"
               type="number"
               step="0.1"
@@ -328,36 +331,36 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling }
             />
 
             <div className="w-full">
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+              <label className="block text-xs font-medium text-ink-secondary mb-1.5">
                 Total Amount (Incl. GST)
               </label>
-              <div className="rounded-md border border-slate-300 bg-slate-100/90 py-2 px-3 text-sm font-bold text-blue-900 font-mono min-h-[40px] sm:min-h-0 flex items-center">
+              <div className="rounded-md border border-hairline bg-surface py-2 px-3 text-sm font-semibold text-ink font-mono tabular-nums min-h-[36px] flex items-center">
                 {formatCurrency(breakdown.totalAmount)}
               </div>
-              <span className="text-[10px] text-slate-500 mt-1 block">
-                CGST: {formatCurrency(breakdown.cgst)} | SGST: {formatCurrency(breakdown.sgst)}
+              <span className="text-[11px] font-mono text-ink-muted mt-1 block">
+                CGST {formatCurrency(breakdown.cgst)} &middot; SGST {formatCurrency(breakdown.sgst)}
               </span>
             </div>
           </div>
         </div>
 
         {/* Statutory Deduction Form */}
-        <div className="p-3.5 sm:p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-              Statutory Deduction Form (Standard Enterprise Rates & Calculation Bases)
+        <div className="p-4 rounded-lg border border-hairline bg-surface space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-hairline pb-2">
+            <h4 className="text-xs font-semibold text-ink">
+              Statutory Deductions (Withheld at Source)
             </h4>
-            <span className="text-[11px] text-slate-500">Deductions withheld at source</span>
+            <span className="text-[11px] text-ink-muted">Leave blank for standard rate</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-medium text-slate-700">
+                <span className="text-xs font-medium text-ink-secondary">
                   SD Retention ({DEFAULT_BILLING_RATES.sd.defaultRate}% on Base)
                 </span>
                 {deductionBreakdown.sd.isOverridden && (
-                  <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">
+                  <span className="text-[10px] font-medium text-[#804E0D] bg-[#FCF6E8] border border-[#EBDAAD] px-1.5 py-0.5 rounded">
                     Override
                   </span>
                 )}
@@ -375,11 +378,11 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling }
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-medium text-slate-700">
+                <span className="text-xs font-medium text-ink-secondary">
                   IT-TDS ({DEFAULT_BILLING_RATES.itTds.defaultRate}% on Base)
                 </span>
                 {deductionBreakdown.itTds.isOverridden && (
-                  <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">
+                  <span className="text-[10px] font-medium text-[#804E0D] bg-[#FCF6E8] border border-[#EBDAAD] px-1.5 py-0.5 rounded">
                     Override
                   </span>
                 )}
@@ -397,11 +400,11 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling }
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-medium text-slate-700">
+                <span className="text-xs font-medium text-ink-secondary">
                   Labour Cess ({DEFAULT_BILLING_RATES.labourCess.defaultRate}% on Base)
                 </span>
                 {deductionBreakdown.labourCess.isOverridden && (
-                  <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">
+                  <span className="text-[10px] font-medium text-[#804E0D] bg-[#FCF6E8] border border-[#EBDAAD] px-1.5 py-0.5 rounded">
                     Override
                   </span>
                 )}
@@ -419,11 +422,11 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling }
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-medium text-slate-700">
+                <span className="text-xs font-medium text-ink-secondary">
                   GST TDS ({DEFAULT_BILLING_RATES.gstTds.defaultRate}% on Base)
                 </span>
                 {deductionBreakdown.gstTds.isOverridden && (
-                  <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">
+                  <span className="text-[10px] font-medium text-[#804E0D] bg-[#FCF6E8] border border-[#EBDAAD] px-1.5 py-0.5 rounded">
                     Override
                   </span>
                 )}
@@ -441,8 +444,8 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling }
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-medium text-slate-700">Mineral Royalty</span>
-                <span className="text-[10px] text-slate-400">Manual / Seigniorage</span>
+                <span className="text-xs font-medium text-ink-secondary">Mineral Royalty</span>
+                <span className="text-[10px] text-ink-muted">Seigniorage</span>
               </div>
               <Input
                 name="royalty"
@@ -457,8 +460,8 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling }
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-medium text-slate-700">Penalty / Withheld</span>
-                <span className="text-[10px] text-slate-400">Contractual</span>
+                <span className="text-xs font-medium text-ink-secondary">Penalty / Withheld</span>
+                <span className="text-[10px] text-ink-muted">Contractual</span>
               </div>
               <Input
                 name="penalty"
@@ -473,12 +476,12 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling }
           </div>
 
           {/* Computed Net Summary */}
-          <div className="mt-2 pt-2 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
-            <div className="text-slate-600 text-center sm:text-left">
-              Total Deductions: <strong className="text-rose-600">{formatCurrency(breakdown.totalDeductions)}</strong>
+          <div className="mt-2 pt-3 border-t border-hairline flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+            <div className="text-ink-secondary font-mono tabular-nums">
+              Total Deductions: <strong className="text-[#A61B1B]">{formatCurrency(breakdown.totalDeductions)}</strong>
             </div>
-            <div className="text-xs sm:text-sm font-bold text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-md border border-emerald-200 w-full sm:w-auto text-center sm:text-right">
-              Net Disbursable to Contractor: {formatCurrency(breakdown.netPayable)}
+            <div className="text-[13px] font-semibold font-mono tabular-nums text-[#15573B] bg-[#ECF6F0] px-3 py-1.5 rounded border border-[#C5E2D1] w-full sm:w-auto text-center sm:text-right">
+              Net Disbursable: {formatCurrency(breakdown.netPayable)}
             </div>
           </div>
         </div>
@@ -492,14 +495,14 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling }
             onChange={(e) => setFormData({ ...formData, status: e.target.value })}
             options={[
               { value: 'Draft', label: 'Draft' },
-              { value: 'Submitted', label: 'Submitted (By Assistant Engineer)' },
-              { value: 'Under Review', label: 'Under Review (Divisional Accountant)' },
-              { value: 'Passed', label: 'Passed for Payment (Executive Engineer)' },
+              { value: 'Submitted', label: 'Submitted (Project Team)' },
+              { value: 'Under Review', label: 'Under Review (Accounts Verification)' },
+              { value: 'Passed', label: 'Approved for Payment' },
             ]}
           />
 
           <Input
-            label="Remarks / Divisional Scrutiny Notes"
+            label="Remarks / Verification Notes"
             name="remarks"
             placeholder="e.g. Measurement Book Page 42 verified"
             value={formData.remarks}

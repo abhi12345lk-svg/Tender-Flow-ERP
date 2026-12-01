@@ -12,7 +12,7 @@ export default defineConfig({
       manifest: {
         name: 'TenderFlow ERP',
         short_name: 'TenderFlow',
-        description: 'TenderFlow ERP - Offline-Capable Government Works, Work Orders, Agreements, and Billing Management System',
+        description: 'TenderFlow ERP - Offline-First Works, Contracts, Billing, and Security Deposit Management ERP',
         theme_color: '#0f172a',
         background_color: '#f8fafc',
         display: 'standalone',

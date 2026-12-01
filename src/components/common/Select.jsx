@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 export default function Select({
   label,
@@ -15,21 +15,22 @@ export default function Select({
   className = '',
   ...props
 }) {
-  const selectId = id || name || Math.random().toString(36).substring(7);
+  const generatedId = useId();
+  const selectId = id || (name ? `${name}-${generatedId}` : generatedId);
 
   return (
     <div className={`w-full ${className}`}>
       {label && (
         <label
           htmlFor={selectId}
-          className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5"
+          className="block text-xs font-medium text-ink-secondary mb-1.5"
         >
           {label}
-          {required && <span className="text-rose-500 ml-1 font-bold">*</span>}
+          {required && <span className="text-[#A61B1B] ml-1">*</span>}
         </label>
       )}
 
-      <div className="relative rounded-md shadow-sm">
+      <div className="relative rounded-md">
         <select
           id={selectId}
           name={name}
@@ -37,11 +38,11 @@ export default function Select({
           onChange={onChange}
           disabled={disabled}
           required={required}
-          className={`block w-full rounded-md border text-base sm:text-xs md:text-sm transition-colors duration-150 min-h-[40px] sm:min-h-[36px] py-2 pl-3 pr-8 bg-white cursor-pointer ${
+          className={`block w-full rounded-md border text-[13px] transition-colors duration-150 min-h-[38px] sm:min-h-[36px] py-1.5 pl-3 pr-8 bg-surface cursor-pointer ${
             error
-              ? 'border-rose-300 text-rose-900 focus:border-rose-500 focus:ring-1 focus:ring-rose-500 bg-rose-50/20'
-              : 'border-slate-300 text-slate-900 hover:border-slate-400 focus:border-blue-600 focus:ring-1 focus:ring-blue-600'
-          } ${disabled ? 'bg-slate-100 text-slate-500 cursor-not-allowed border-slate-200' : ''}`}
+              ? 'border-[#D98282] text-[#7D1414] focus:border-[#A61B1B] focus:ring-1 focus:ring-[#A61B1B] bg-[#FDF7F7]'
+              : 'border-hairline-strong text-ink hover:border-[#BEB9AE] focus:border-cobalt-700 focus:ring-1 focus:ring-cobalt-700'
+          } ${disabled ? 'bg-surface-subtle text-ink-muted cursor-not-allowed border-hairline' : ''}`}
           {...props}
         >
           {placeholder && <option value="">{placeholder}</option>}
@@ -58,9 +59,9 @@ export default function Select({
       </div>
 
       {error ? (
-        <p className="mt-1 text-xs text-rose-600">{error}</p>
+        <p className="mt-1 text-[11.5px] text-[#A61B1B] font-medium">{error}</p>
       ) : helperText ? (
-        <p className="mt-1 text-xs text-slate-500">{helperText}</p>
+        <p className="mt-1 text-[11.5px] text-ink-muted">{helperText}</p>
       ) : null}
     </div>
   );

@@ -2,7 +2,7 @@ import Dexie from 'dexie';
 
 /**
  * TenderFlow ERP — IndexedDB Schema (Dexie.js)
- * High-performance local storage for offline-first government works records.
+ * High-performance local storage for offline-first works and contract management records.
  * Covers all six core business modules plus local application settings and sync log.
  */
 export class TenderFlowDatabase extends Dexie {

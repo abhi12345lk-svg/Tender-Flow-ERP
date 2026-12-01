@@ -2,7 +2,8 @@ import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
 
-// Module Pages
+// Dashboard & Six Business Modules
+import DashboardPage from '../modules/dashboard/DashboardPage';
 import FinancialYearPage from '../modules/financial-year/FinancialYearPage';
 import WorkOrdersPage from '../modules/work-orders/WorkOrdersPage';
 import AgreementsPage from '../modules/agreements/AgreementsPage';
@@ -14,10 +15,11 @@ export default function AppRoutes() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        {/* Default route points to Work Orders */}
-        <Route index element={<Navigate to="/work-orders" replace />} />
-        
-        {/* Exactly Six Business Modules */}
+        {/* Executive Dashboard Overview */}
+        <Route index element={<DashboardPage />} />
+        <Route path="dashboard" element={<Navigate to="/" replace />} />
+
+        {/* Six Core Business Modules */}
         <Route path="financial-year" element={<FinancialYearPage />} />
         <Route path="work-orders" element={<WorkOrdersPage />} />
         <Route path="agreements" element={<AgreementsPage />} />
@@ -26,7 +28,7 @@ export default function AppRoutes() {
         <Route path="fmd-sd" element={<FmdSdPage />} />
 
         {/* Fallback */}
-        <Route path="*" element={<Navigate to="/work-orders" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
   );

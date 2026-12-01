@@ -153,21 +153,30 @@ export const dataService = {
       (f) => (woId && f.workOrderId === woId) || (woNum && f.workOrderNumber === woNum) || (tenderNum && f.tenderNumber === tenderNum)
     );
 
-    const totalBilled = matchedBills.reduce((acc, b) => acc + (Number(b.grossAmount) || Number(b.netPayableAmount) || 0), 0);
+    const totalBilled = matchedBills.reduce(
+      (acc, b) =>
+        acc +
+        (Number(b.totalAmount) || Number(b.grossAmount) || Number(b.amount) || Number(b.netPayable) || Number(b.netPayableAmount) || 0),
+      0
+    );
     const woAmount = Number(workOrder.workOrderAmount) || 0;
     const billingProgressPercent = woAmount > 0 ? Math.min(100, Math.round((totalBilled / woAmount) * 100)) : 0;
     const remainingAmount = Math.max(0, woAmount - totalBilled);
 
     return {
       agreements: matchedAgreements,
+      billingRecords: matchedBills,
       bills: matchedBills,
+      fmdRecords: matchedFmd,
       fmdDeposits: matchedFmd,
       summary: {
         totalBilled,
         remainingAmount,
         billingProgressPercent,
         agreementsCount: matchedAgreements.length,
+        billingRecordsCount: matchedBills.length,
         billsCount: matchedBills.length,
+        fmdRecordsCount: matchedFmd.length,
         fmdDepositsCount: matchedFmd.length,
       },
     };
@@ -193,7 +202,7 @@ export const dataService = {
       type: 'application/json',
     });
     const url = URL.createObjectURL(jsonBlob);
-    const filename = `TenderFlow_Govt_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+    const filename = `TenderFlow_ERP_Backup_${new Date().toISOString().slice(0, 10)}.json`;
 
     const a = document.createElement('a');
     a.href = url;
@@ -214,12 +223,12 @@ export const dataService = {
    */
   validateBackupPayload(backupPayload) {
     if (!backupPayload || typeof backupPayload !== 'object') {
-      throw new Error('Invalid backup file: Payload must be a non-empty JSON object.');
+      throw new Error('Invalid backup file: Please select a valid TenderFlow backup file.');
     }
 
     const data = backupPayload.data || backupPayload;
     if (typeof data !== 'object' || data === null) {
-      throw new Error('Invalid backup file: Missing or corrupted data payload.');
+      throw new Error('Invalid backup file: Backup contents are missing or corrupted.');
     }
 
     const hasModules =
@@ -233,7 +242,7 @@ export const dataService = {
       Array.isArray(data.fmdSd);
 
     if (!hasModules) {
-      throw new Error('Unrecognized backup format: No recognized government business module datasets found.');
+      throw new Error('Unrecognized backup format: No recognized ERP module datasets found.');
     }
 
     const normalizedData = {
@@ -370,7 +379,7 @@ export const dataService = {
       isValid: true,
       exportDate: backupPayload.exportDate || null,
       app: backupPayload.app || 'TenderFlow ERP',
-      format: backupPayload.format || 'JSON Backup',
+      format: backupPayload.format || 'Workspace Backup',
       summary: {
         totalIncoming,
         totalToAdd,

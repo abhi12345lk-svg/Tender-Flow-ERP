@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Modal from './Modal';
 import Button from './Button';
-import Badge from './Badge';
 import ConfirmDialog from './ConfirmDialog';
 import {
   Cloud,
@@ -13,58 +12,50 @@ import {
   ArrowUpRight,
   ArrowDownLeft,
   CheckCircle2,
-  FileJson,
   Layers,
-  Database,
-  Calendar,
-  FileSpreadsheet,
-  FileSignature,
-  Receipt,
-  Network,
   Download,
-  Info,
-  Server,
-  FileText,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { syncService, MODULE_CONFIG } from '../../services/sync/syncService';
+import { syncService } from '../../services/sync/syncService';
 import { api } from '../../services/apiClient';
 
 export default function CloudSyncModal({ isOpen, onClose }) {
-  const { dataService, addToast, refreshLocalData, isBackendConnected } = useApp();
+  const { dataService, addToast, refreshLocalData } = useApp();
 
   const [loading, setLoading] = useState(false);
   const [inspecting, setInspecting] = useState(false);
   const [diffReport, setDiffReport] = useState(null);
   const [conflictResolutions, setConflictResolutions] = useState({});
   const [uploadAttachments, setUploadAttachments] = useState(false);
-  const [activeTab, setActiveTab] = useState('summary'); // 'summary' | 'conflicts' | 'uploads' | 'downloads' | 'all'
+  const [activeTab, setActiveTab] = useState('summary');
   const [confirmSyncOpen, setConfirmSyncOpen] = useState(false);
   const [safetyBackupVerified, setSafetyBackupVerified] = useState(syncService.hasValidSafetyBackup());
   const [backupDetails, setBackupDetails] = useState(syncService.latestBackupToken);
 
-  // Officer Authentication state for protected API routes
-  const [officerEmail, setOfficerEmail] = useState('admin@tenderflow.gov.in');
-  const [officerPassword, setOfficerPassword] = useState('AdminSecurePass@2024');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(Boolean(sessionStorage.getItem('tenderflow_token')));
 
-  const handleOfficerLogin = async (e) => {
+  const handleCloudLogin = async (e) => {
     if (e) e.preventDefault();
     try {
       setAuthLoading(true);
       const res = await api.auth.login({
-        email: officerEmail,
-        password: officerPassword,
+        email: authEmail,
+        password: authPassword,
       });
 
       if (res?.data?.token) {
         sessionStorage.setItem('tenderflow_token', res.data.token);
+        if (res.data.user) {
+          sessionStorage.setItem('tenderflow_officer', JSON.stringify(res.data.user));
+        }
         setIsAuthenticated(true);
         addToast({
           type: 'success',
-          title: 'Officer Session Established',
-          message: `Authenticated as ${res.data.user?.name || officerEmail} (${res.data.user?.role || 'Admin'})`,
+          title: 'Cloud Session Connected',
+          message: `Signed in as ${res.data.user?.name || authEmail}`,
         });
         await runInspection();
       }
@@ -72,14 +63,13 @@ export default function CloudSyncModal({ isOpen, onClose }) {
       addToast({
         type: 'error',
         title: 'Authentication Failed',
-        message: err.message || 'Invalid officer credentials',
+        message: err.message || 'Invalid credentials',
       });
     } finally {
       setAuthLoading(false);
     }
   };
 
-  // Run dry-run inspection
   const runInspection = async () => {
     try {
       setInspecting(true);
@@ -87,7 +77,6 @@ export default function CloudSyncModal({ isOpen, onClose }) {
       setDiffReport(report);
       setIsAuthenticated(Boolean(sessionStorage.getItem('tenderflow_token')));
 
-      // Pre-populate conflict resolutions with default 'keep_local'
       const initialResolutions = {};
       if (report.modules) {
         Object.values(report.modules).forEach((mod) => {
@@ -119,7 +108,6 @@ export default function CloudSyncModal({ isOpen, onClose }) {
     }
   }, [isOpen]);
 
-  // Export Safety Backup to pass gate
   const handleExportSafetyBackup = async () => {
     try {
       setLoading(true);
@@ -131,7 +119,7 @@ export default function CloudSyncModal({ isOpen, onClose }) {
       addToast({
         type: 'success',
         title: 'Safety Backup Verified',
-        message: `Snapshot ${res.filename} saved. Cloud sync safety gate unlocked.`,
+        message: `Snapshot ${res.filename} saved. Cloud sync unlocked.`,
       });
     } catch (err) {
       addToast({
@@ -144,7 +132,6 @@ export default function CloudSyncModal({ isOpen, onClose }) {
     }
   };
 
-  // Set individual conflict resolution choice
   const handleResolutionChange = (recordId, choice) => {
     setConflictResolutions((prev) => ({
       ...prev,
@@ -152,7 +139,6 @@ export default function CloudSyncModal({ isOpen, onClose }) {
     }));
   };
 
-  // Apply Reviewed Sync
   const handleApplySync = async () => {
     try {
       setLoading(true);
@@ -167,7 +153,7 @@ export default function CloudSyncModal({ isOpen, onClose }) {
       addToast({
         type: 'success',
         title: 'Synchronization Complete',
-        message: `Applied: ${syncResult.uploaded} uploaded, ${syncResult.downloaded} downloaded, ${syncResult.conflictsResolved} conflicts resolved.`,
+        message: `${syncResult.uploaded} uploaded, ${syncResult.downloaded} downloaded, ${syncResult.conflictsResolved} resolved.`,
       });
 
       setConfirmSyncOpen(false);
@@ -183,15 +169,6 @@ export default function CloudSyncModal({ isOpen, onClose }) {
     }
   };
 
-  const moduleIcons = {
-    financialYears: Calendar,
-    subdivisions: Network,
-    workOrders: FileSpreadsheet,
-    agreements: FileSignature,
-    billing: Receipt,
-    fmdSd: ShieldCheck,
-  };
-
   const summary = diffReport?.summary || {
     pendingUploadCount: 0,
     pendingDownloadCount: 0,
@@ -205,15 +182,14 @@ export default function CloudSyncModal({ isOpen, onClose }) {
       <Modal
         isOpen={isOpen}
         onClose={onClose}
-        title="Safe Cloud Synchronization & Reconciliation"
-        subtitle="Review differences, resolve conflicts, and apply idempotent sync between local IndexedDB and MongoDB."
+        title="Cloud Sync &amp; Reconciliation"
+        subtitle="Compare changes and sync your device records with your online workspace"
         size="xl"
         footer={
           <div className="flex flex-col sm:flex-row items-center justify-between w-full gap-3">
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <Info className="h-3.5 w-3.5 text-blue-500 shrink-0" />
-              <span>Sync requires a verified JSON backup snapshot before applying.</span>
-            </div>
+            <span className="text-[11px] text-ink-muted">
+              A safety backup is required before syncing changes.
+            </span>
             <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
               <Button
                 variant="secondary"
@@ -238,506 +214,352 @@ export default function CloudSyncModal({ isOpen, onClose }) {
                 }
                 icon={Cloud}
               >
-                Apply Reviewed Sync ({summary.totalDifferences})
+                Apply Sync ({summary.totalDifferences})
               </Button>
             </div>
           </div>
         }
       >
         <div className="space-y-4">
-          {/* 1. Safety Backup Gate Banner */}
+          {/* Safety Backup Gate */}
           <div
-            className={`p-3.5 rounded-xl border transition-all ${
+            className={`p-3.5 rounded-lg border border-hairline border-l-[3px] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
               safetyBackupVerified
-                ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
-                : 'bg-amber-50/90 border-amber-300 text-amber-900 shadow-xs'
+                ? 'border-l-[#15573B] bg-[#ECF6F0]/50'
+                : 'border-l-[#B45309] bg-[#FCF6E8]/60'
             }`}
           >
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <div
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                    safetyBackupVerified ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'
-                  }`}
-                >
-                  {safetyBackupVerified ? (
-                    <ShieldCheck className="h-5 w-5" />
-                  ) : (
-                    <ShieldAlert className="h-5 w-5" />
-                  )}
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold uppercase tracking-wider">
-                    {safetyBackupVerified
-                      ? 'Safety Gate Cleared: Verified Backup Active'
-                      : 'Safety Gate: Verified Backup Required'}
-                  </h4>
-                  <p className="text-xs mt-0.5 opacity-90">
-                    {safetyBackupVerified
-                      ? `Snapshot "${backupDetails?.filename}" verified at ${new Date(
-                          backupDetails?.timestamp || Date.now()
-                        ).toLocaleTimeString()}. Safe to reconcile.`
-                      : 'To prevent accidental data loss, TenderFlow requires a verified client-side JSON backup before merging records.'}
-                  </p>
-                </div>
+            <div className="flex items-start gap-2.5">
+              {safetyBackupVerified ? (
+                <ShieldCheck className="h-4 w-4 text-[#15573B] shrink-0 mt-0.5" />
+              ) : (
+                <ShieldAlert className="h-4 w-4 text-[#804E0D] shrink-0 mt-0.5" />
+              )}
+              <div>
+                <h4 className="text-xs font-semibold text-ink">
+                  {safetyBackupVerified ? 'Safety Backup Verified' : 'Safety Gate: Backup Required'}
+                </h4>
+                <p className="text-[11.5px] text-ink-secondary mt-0.5">
+                  {safetyBackupVerified
+                    ? `Backup "${backupDetails?.filename}" saved at ${new Date(
+                        backupDetails?.timestamp || Date.now()
+                      ).toLocaleTimeString()}.`
+                    : 'Download a safety backup before syncing records with your cloud workspace.'}
+                </p>
               </div>
-
-              <Button
-                size="sm"
-                variant={safetyBackupVerified ? 'outline' : 'primary'}
-                onClick={handleExportSafetyBackup}
-                disabled={loading}
-                icon={Download}
-                className="shrink-0 w-full sm:w-auto"
-              >
-                {safetyBackupVerified ? 'Export New Snapshot' : 'Export Verified Backup Now'}
-              </Button>
             </div>
+
+            <Button
+              size="sm"
+              variant={safetyBackupVerified ? 'secondary' : 'primary'}
+              onClick={handleExportSafetyBackup}
+              disabled={loading}
+              icon={Download}
+              className="shrink-0 w-full sm:w-auto"
+            >
+              {safetyBackupVerified ? 'New Backup' : 'Download Backup First'}
+            </Button>
           </div>
 
-          {/* 2. Backend Health & Server Information */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Server className="h-4 w-4 text-slate-500" />
-                <span className="text-xs font-medium text-slate-700">Cloud Backend:</span>
-              </div>
+          {/* Connection & Session Bar */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 border border-hairline rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-hairline bg-surface text-xs">
+            <div className="px-3.5 py-2.5 flex items-center justify-between">
+              <span className="text-ink-muted">Cloud Server</span>
               <span
-                className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                  diffReport?.healthStatus?.isConnected
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-rose-100 text-rose-800'
+                className={`font-medium ${
+                  diffReport?.healthStatus?.isConnected ? 'text-[#15573B]' : 'text-[#A61B1B]'
                 }`}
               >
-                {diffReport?.healthStatus?.isConnected ? 'Online (Render)' : 'Offline'}
+                {diffReport?.healthStatus?.isConnected ? 'Connected' : 'Offline'}
               </span>
             </div>
-
-            <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between">
+            <div className="px-3.5 py-2.5 flex items-center justify-between">
+              <span className="text-ink-muted">Account</span>
               <div className="flex items-center gap-2">
-                <Database className="h-4 w-4 text-slate-500" />
-                <span className="text-xs font-medium text-slate-700">Storage Engine:</span>
+                <span className={`font-medium ${isAuthenticated ? 'text-[#15573B]' : 'text-[#804E0D]'}`}>
+                  {isAuthenticated ? 'Signed In' : 'Sign-In Required'}
+                </span>
+                {isAuthenticated && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sessionStorage.removeItem('tenderflow_token');
+                      sessionStorage.removeItem('tenderflow_officer');
+                      setIsAuthenticated(false);
+                      addToast({ type: 'info', title: 'Signed Out', message: 'Signed out of cloud sync session.' });
+                      runInspection();
+                    }}
+                    className="text-[11px] text-ink-muted hover:text-[#A61B1B] underline"
+                  >
+                    Clear
+                  </button>
+                )}
               </div>
-              <span className="text-xs font-bold text-slate-800">
-                IndexedDB ↔ MongoDB
-              </span>
             </div>
-
-            <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Layers className="h-4 w-4 text-slate-500" />
-                <span className="text-xs font-medium text-slate-700">Differences:</span>
-              </div>
-              <span className="text-xs font-bold text-blue-700">
-                {summary.totalDifferences} to reconcile
+            <div className="px-3.5 py-2.5 flex items-center justify-between">
+              <span className="text-ink-muted">Differences</span>
+              <span className="font-mono font-semibold tabular-nums text-cobalt-700">
+                {summary.totalDifferences}
               </span>
             </div>
           </div>
 
-          {/* Officer Authorization Status Bar */}
-          <div className="p-3 rounded-lg border border-slate-200 bg-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className={`h-4 w-4 ${isAuthenticated ? 'text-emerald-600' : 'text-amber-500'}`} />
-              <span className="text-xs font-medium text-slate-700">Officer API Authorization:</span>
-              <span
-                className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                  isAuthenticated ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                }`}
-              >
-                {isAuthenticated ? 'Authenticated (Active Session)' : 'Session Token Missing'}
-              </span>
-            </div>
-            {isAuthenticated ? (
-              <button
-                type="button"
-                onClick={() => {
-                  sessionStorage.removeItem('tenderflow_token');
-                  setIsAuthenticated(false);
-                  addToast({ type: 'info', title: 'Session Cleared', message: 'Officer session token removed.' });
-                  runInspection();
-                }}
-                className="text-[11px] text-slate-500 hover:text-rose-600 underline"
-              >
-                Clear Token
-              </button>
-            ) : (
-              <span className="text-[11px] text-slate-500">Government Officer session required for protected cloud routes</span>
-            )}
-          </div>
-
-          {/* If Authentication Required, Show Dedicated Officer Login Form */}
+          {/* Cloud Account Auth Prompt */}
           {diffReport && !diffReport.canSync && diffReport.isUnauthorized && (
-            <div className="p-4 rounded-xl border border-amber-300 bg-amber-50/90 text-amber-950 space-y-3">
-              <div className="flex items-start gap-3">
-                <ShieldAlert className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="p-4 rounded-lg border border-hairline bg-surface-subtle/60 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <ShieldAlert className="h-4 w-4 text-[#804E0D] shrink-0 mt-0.5" />
                 <div>
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-amber-900">
-                    Divisional Officer Authentication Required
-                  </h4>
-                  <p className="text-xs mt-1 text-amber-800 leading-relaxed">
-                    All six business API routes are protected by server-side authentication. Please provide valid Officer credentials to inspect differences or synchronize data.
+                  <h4 className="text-xs font-semibold text-ink">Cloud Account Sign-In Required</h4>
+                  <p className="text-[11.5px] text-ink-secondary mt-0.5">
+                    Sign in to your account before inspecting or syncing cloud records.
                   </p>
                 </div>
               </div>
 
-              <form onSubmit={handleOfficerLogin} className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+              <form onSubmit={handleCloudLogin} className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Officer Email</label>
+                  <label className="block text-[11px] font-medium text-ink-secondary mb-1">Account Email</label>
                   <input
                     type="email"
-                    value={officerEmail}
-                    onChange={(e) => setOfficerEmail(e.target.value)}
-                    className="w-full text-xs px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="admin@tenderflow.gov.in"
+                    placeholder="name@company.com"
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(e.target.value)}
+                    className="w-full text-xs px-2.5 py-1.5 rounded-md border border-hairline-strong bg-surface text-ink focus:outline-none focus:border-cobalt-600"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Password</label>
+                  <label className="block text-[11px] font-medium text-ink-secondary mb-1">Password</label>
                   <input
                     type="password"
-                    value={officerPassword}
-                    onChange={(e) => setOfficerPassword(e.target.value)}
-                    className="w-full text-xs px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     placeholder="Enter password"
+                    value={authPassword}
+                    onChange={(e) => setAuthPassword(e.target.value)}
+                    className="w-full text-xs px-2.5 py-1.5 rounded-md border border-hairline-strong bg-surface text-ink focus:outline-none focus:border-cobalt-600"
                     required
                   />
                 </div>
-                <div>
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    disabled={authLoading}
-                    className="w-full text-xs py-1.5"
-                    icon={ShieldCheck}
-                  >
-                    {authLoading ? 'Authenticating...' : 'Authenticate Officer'}
-                  </Button>
-                </div>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  disabled={authLoading}
+                  icon={ShieldCheck}
+                  className="w-full"
+                >
+                  {authLoading ? 'Signing in...' : 'Authenticate'}
+                </Button>
               </form>
             </div>
           )}
 
-          {/* If Backend Offline, Show Warning */}
+          {/* Offline Notice */}
           {diffReport && !diffReport.canSync && !diffReport.isUnauthorized && (
-            <div className="p-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-900 flex items-start gap-3">
-              <CloudOff className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
+            <div className="p-3.5 rounded-lg border border-hairline border-l-[3px] border-l-[#A61B1B] bg-[#FDF7F7] flex items-start gap-2.5 text-xs">
+              <CloudOff className="h-4 w-4 text-[#A61B1B] shrink-0 mt-0.5" />
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider">Sync Disabled — Cloud Backend Unreachable</h4>
-                <p className="text-xs mt-1 text-rose-700 leading-relaxed">
-                  {diffReport.reason || 'The remote Render/Express server is offline. All offline CRUD and document generation remain operational in IndexedDB.'}
+                <h4 className="font-semibold text-ink">Cloud Server Unreachable</h4>
+                <p className="text-ink-secondary mt-0.5 leading-relaxed">
+                  {diffReport.reason || 'All work orders, billing, and exports remain fully available offline on this device.'}
                 </p>
               </div>
             </div>
           )}
 
-          {/* 3. Dry-Run Metric Cards */}
+          {/* Reconciliation Tabs & Inspector */}
           {diffReport?.canSync && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveTab('uploads')}
-                className={`p-2.5 rounded-lg border text-left transition-all ${
-                  activeTab === 'uploads'
-                    ? 'border-blue-500 bg-blue-50/70 shadow-xs'
-                    : 'border-slate-200 bg-white hover:bg-slate-50'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-blue-700">Pending Upload</span>
-                  <ArrowUpRight className="h-3.5 w-3.5 text-blue-600" />
-                </div>
-                <div className="text-lg font-bold text-slate-900 mt-1">
-                  {summary.pendingUploadCount}
-                </div>
-                <span className="text-[10px] text-slate-500">Local → Cloud</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('downloads')}
-                className={`p-2.5 rounded-lg border text-left transition-all ${
-                  activeTab === 'downloads'
-                    ? 'border-indigo-500 bg-indigo-50/70 shadow-xs'
-                    : 'border-slate-200 bg-white hover:bg-slate-50'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-indigo-700">Pending Download</span>
-                  <ArrowDownLeft className="h-3.5 w-3.5 text-indigo-600" />
-                </div>
-                <div className="text-lg font-bold text-slate-900 mt-1">
-                  {summary.pendingDownloadCount}
-                </div>
-                <span className="text-[10px] text-slate-500">Cloud → Local</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('conflicts')}
-                className={`p-2.5 rounded-lg border text-left transition-all ${
-                  activeTab === 'conflicts'
-                    ? 'border-amber-500 bg-amber-50/70 shadow-xs'
-                    : 'border-slate-200 bg-white hover:bg-slate-50'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-amber-700">Conflicts</span>
-                  <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
-                </div>
-                <div className="text-lg font-bold text-slate-900 mt-1">
-                  {summary.conflictCount}
-                </div>
-                <span className="text-[10px] text-slate-500">Review Required</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('summary')}
-                className={`p-2.5 rounded-lg border text-left transition-all ${
-                  activeTab === 'summary'
-                    ? 'border-emerald-500 bg-emerald-50/70 shadow-xs'
-                    : 'border-slate-200 bg-white hover:bg-slate-50'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-emerald-700">In Sync</span>
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                </div>
-                <div className="text-lg font-bold text-slate-900 mt-1">
-                  {summary.syncedCount}
-                </div>
-                <span className="text-[10px] text-slate-500">Identical Records</span>
-              </button>
-            </div>
-          )}
-
-          {/* 4. Tab Content & Module Breakdown */}
-          {diffReport?.canSync && (
-            <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-xs">
-              <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/70 px-4 py-2.5">
-                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Reconciliation Inspector: {activeTab.toUpperCase()}
-                </span>
-                <span className="text-[11px] text-slate-500">
-                  {summary.totalDifferences === 0
-                    ? 'All 6 government modules fully synchronized'
-                    : `${summary.totalDifferences} item(s) pending reconciliation`}
-                </span>
+            <div className="rounded-lg border border-hairline bg-surface overflow-hidden">
+              <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-hairline divide-x divide-y sm:divide-y-0 divide-hairline bg-surface-subtle/40">
+                {[
+                  { id: 'uploads', label: 'Uploads', count: summary.pendingUploadCount, icon: ArrowUpRight },
+                  { id: 'downloads', label: 'Downloads', count: summary.pendingDownloadCount, icon: ArrowDownLeft },
+                  { id: 'conflicts', label: 'Conflicts', count: summary.conflictCount, icon: AlertTriangle },
+                  { id: 'summary', label: 'In Sync', count: summary.syncedCount, icon: CheckCircle2 },
+                ].map((tab) => {
+                  const Icon = tab.icon;
+                  const active = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`px-3.5 py-2.5 text-left transition-colors ${
+                        active ? 'bg-surface border-b-2 border-b-cobalt-700' : 'hover:bg-surface-hover'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-[11px] text-ink-muted">
+                        <span className={active ? 'font-medium text-ink' : ''}>{tab.label}</span>
+                        <Icon className="h-3.5 w-3.5" />
+                      </div>
+                      <div className="font-mono text-base font-semibold tabular-nums text-ink mt-0.5">
+                        {tab.count}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
 
-              <div className="p-3 space-y-4 max-h-[380px] overflow-y-auto">
+              <div className="p-3.5 space-y-3 max-h-[360px] overflow-y-auto">
                 {Object.entries(diffReport.modules || {}).map(([modKey, modReport]) => {
-                  const Icon = moduleIcons[modKey] || Layers;
                   const filteredUploads = activeTab === 'downloads' || activeTab === 'conflicts' ? [] : modReport.pendingUploads;
                   const filteredDownloads = activeTab === 'uploads' || activeTab === 'conflicts' ? [] : modReport.pendingDownloads;
                   const filteredConflicts = activeTab === 'uploads' || activeTab === 'downloads' ? [] : modReport.conflicts;
 
                   const hasItems =
-                    (activeTab === 'summary' && (modReport.pendingUploads.length > 0 || modReport.pendingDownloads.length > 0 || modReport.conflicts.length > 0)) ||
+                    (activeTab === 'summary' &&
+                      (modReport.pendingUploads.length > 0 ||
+                        modReport.pendingDownloads.length > 0 ||
+                        modReport.conflicts.length > 0)) ||
                     (activeTab === 'uploads' && modReport.pendingUploads.length > 0) ||
                     (activeTab === 'downloads' && modReport.pendingDownloads.length > 0) ||
                     (activeTab === 'conflicts' && modReport.conflicts.length > 0) ||
-                    (activeTab === 'all');
+                    activeTab === 'all';
 
                   if (!hasItems) return null;
 
                   return (
-                    <div key={modKey} className="border border-slate-200 rounded-lg p-3 bg-white">
-                      <div className="flex items-center justify-between mb-2">
+                    <div key={modKey} className="border border-hairline rounded-md p-3 space-y-2">
+                      <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <Icon className="h-4 w-4 text-blue-600" />
-                          <h4 className="text-xs font-bold text-slate-800">{modReport.label}</h4>
-                          <span className="text-[10px] text-slate-400">
-                            (Local: {modReport.totalLocal} | Cloud: {modReport.totalRemote})
+                          <Layers className="h-3.5 w-3.5 text-cobalt-700" />
+                          <h4 className="text-xs font-semibold text-ink">{modReport.label}</h4>
+                          <span className="text-[11px] font-mono text-ink-muted">
+                            Local {modReport.totalLocal} &middot; Cloud {modReport.totalRemote}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1.5 text-[11px]">
-                          {modReport.pendingUploads.length > 0 && (
-                            <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold">
-                              +{modReport.pendingUploads.length} Up
-                            </span>
-                          )}
-                          {modReport.pendingDownloads.length > 0 && (
-                            <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">
-                              +{modReport.pendingDownloads.length} Down
-                            </span>
-                          )}
-                          {modReport.conflicts.length > 0 && (
-                            <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold">
-                              {modReport.conflicts.length} Conflict
-                            </span>
-                          )}
-                        </div>
                       </div>
 
-                      <div className="space-y-2 mt-2">
-                        {/* Conflicts with Side-by-Side Diff */}
-                        {filteredConflicts.map((c) => (
-                          <div
-                            key={c.id}
-                            className="p-2.5 rounded-lg border border-amber-200 bg-amber-50/50 text-xs space-y-2"
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="font-bold text-amber-900 flex items-center gap-1.5">
-                                <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
-                                {c.title} ({c.key})
-                              </span>
-                              <span className="text-[10px] font-mono bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">
-                                {c.diffs.length} differing field(s)
-                              </span>
-                            </div>
+                      {filteredConflicts.map((c) => (
+                        <div key={c.id} className="p-2.5 rounded border border-hairline bg-surface-subtle/60 text-xs space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="font-medium text-ink">
+                              {c.title} <span className="font-mono text-ink-muted">({c.key})</span>
+                            </span>
+                            <span className="text-[10.5px] font-mono text-[#804E0D]">
+                              {c.diffs.length} diff(s)
+                            </span>
+                          </div>
 
-                            {/* Field Diff Table */}
-                            <div className="bg-white rounded border border-amber-200 overflow-hidden">
-                              <table className="w-full text-left text-[11px]">
-                                <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                                  <tr>
-                                    <th className="py-1 px-2 font-semibold">Field</th>
-                                    <th className="py-1 px-2 font-semibold text-blue-700">Local (IndexedDB)</th>
-                                    <th className="py-1 px-2 font-semibold text-emerald-700">Cloud (MongoDB)</th>
+                          <div className="bg-surface rounded border border-hairline overflow-hidden">
+                            <table className="w-full text-left text-[11px]">
+                              <thead className="bg-surface-subtle text-ink-secondary border-b border-hairline">
+                                <tr>
+                                  <th className="py-1 px-2 font-medium">Field</th>
+                                  <th className="py-1 px-2 font-medium text-cobalt-700">Local</th>
+                                  <th className="py-1 px-2 font-medium text-[#15573B]">Cloud</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-hairline">
+                                {c.diffs.map((d) => (
+                                  <tr key={d.field}>
+                                    <td className="py-1 px-2 font-mono text-ink-muted">{d.field}</td>
+                                    <td className="py-1 px-2 text-ink">{String(d.localValue ?? '—')}</td>
+                                    <td className="py-1 px-2 text-ink">{String(d.cloudValue ?? '—')}</td>
                                   </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100">
-                                  {c.diffs.map((d) => (
-                                    <tr key={d.field}>
-                                      <td className="py-1 px-2 font-mono text-slate-600">{d.field}</td>
-                                      <td className="py-1 px-2 text-slate-900 bg-blue-50/30">
-                                        {String(d.localValue ?? '—')}
-                                      </td>
-                                      <td className="py-1 px-2 text-slate-900 bg-emerald-50/30">
-                                        {String(d.cloudValue ?? '—')}
-                                      </td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
 
-                            {/* Explicit Resolution Choice */}
-                            <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-slate-700">
-                              <span className="font-semibold text-slate-800">Resolution:</span>
-                              <label className="flex items-center gap-1.5 cursor-pointer">
+                          <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-ink-secondary">
+                            <span className="font-medium text-ink">Resolution:</span>
+                            {[
+                              { val: 'keep_local', label: 'Keep Local' },
+                              { val: 'keep_cloud', label: 'Keep Cloud' },
+                              { val: 'keep_both', label: 'Keep Both' },
+                            ].map((opt) => (
+                              <label key={opt.val} className="flex items-center gap-1.5 cursor-pointer">
                                 <input
                                   type="radio"
                                   name={`res-${c.id}`}
-                                  value="keep_local"
-                                  checked={conflictResolutions[c.id] === 'keep_local'}
-                                  onChange={() => handleResolutionChange(c.id, 'keep_local')}
-                                  className="text-blue-600 focus:ring-blue-500"
+                                  value={opt.val}
+                                  checked={conflictResolutions[c.id] === opt.val}
+                                  onChange={() => handleResolutionChange(c.id, opt.val)}
+                                  className="text-cobalt-700 focus:ring-cobalt-700"
                                 />
-                                <span>Keep Local (Upload to Cloud)</span>
+                                <span>{opt.label}</span>
                               </label>
-
-                              <label className="flex items-center gap-1.5 cursor-pointer">
-                                <input
-                                  type="radio"
-                                  name={`res-${c.id}`}
-                                  value="keep_cloud"
-                                  checked={conflictResolutions[c.id] === 'keep_cloud'}
-                                  onChange={() => handleResolutionChange(c.id, 'keep_cloud')}
-                                  className="text-emerald-600 focus:ring-emerald-500"
-                                />
-                                <span>Keep Cloud (Overwrite Local)</span>
-                              </label>
-
-                              <label className="flex items-center gap-1.5 cursor-pointer">
-                                <input
-                                  type="radio"
-                                  name={`res-${c.id}`}
-                                  value="keep_both"
-                                  checked={conflictResolutions[c.id] === 'keep_both'}
-                                  onChange={() => handleResolutionChange(c.id, 'keep_both')}
-                                  className="text-purple-600 focus:ring-purple-500"
-                                />
-                                <span>Keep Both (Duplicate Local)</span>
-                              </label>
-                            </div>
+                            ))}
                           </div>
-                        ))}
+                        </div>
+                      ))}
 
-                        {/* Pending Uploads */}
-                        {filteredUploads.map((u) => (
-                          <div
-                            key={u.id}
-                            className="flex items-center justify-between p-2 rounded bg-blue-50/50 border border-blue-100 text-xs"
-                          >
-                            <div className="flex items-center gap-2">
-                              <ArrowUpRight className="h-3.5 w-3.5 text-blue-600" />
-                              <span className="font-medium text-slate-800">{u.title}</span>
-                              <span className="text-[10px] text-slate-500 font-mono">[{u.key}]</span>
-                            </div>
-                            <span className="text-[10px] font-semibold text-blue-700 bg-blue-100 px-2 py-0.5 rounded">
-                              Pending Upload
-                            </span>
+                      {filteredUploads.map((u) => (
+                        <div
+                          key={u.id}
+                          className="flex items-center justify-between px-2.5 py-1.5 rounded border border-hairline bg-surface-hover text-xs"
+                        >
+                          <div className="flex items-center gap-2">
+                            <ArrowUpRight className="h-3.5 w-3.5 text-cobalt-700" />
+                            <span className="font-medium text-ink">{u.title}</span>
+                            <span className="text-[11px] text-ink-muted font-mono">{u.key}</span>
                           </div>
-                        ))}
+                          <span className="text-[11px] font-medium text-cobalt-700">Upload</span>
+                        </div>
+                      ))}
 
-                        {/* Pending Downloads */}
-                        {filteredDownloads.map((d) => (
-                          <div
-                            key={d.id}
-                            className="flex items-center justify-between p-2 rounded bg-indigo-50/50 border border-indigo-100 text-xs"
-                          >
-                            <div className="flex items-center gap-2">
-                              <ArrowDownLeft className="h-3.5 w-3.5 text-indigo-600" />
-                              <span className="font-medium text-slate-800">{d.title}</span>
-                              <span className="text-[10px] text-slate-500 font-mono">[{d.key}]</span>
-                            </div>
-                            <span className="text-[10px] font-semibold text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded">
-                              Pending Download
-                            </span>
+                      {filteredDownloads.map((d) => (
+                        <div
+                          key={d.id}
+                          className="flex items-center justify-between px-2.5 py-1.5 rounded border border-hairline bg-surface-hover text-xs"
+                        >
+                          <div className="flex items-center gap-2">
+                            <ArrowDownLeft className="h-3.5 w-3.5 text-ink-secondary" />
+                            <span className="font-medium text-ink">{d.title}</span>
+                            <span className="text-[11px] text-ink-muted font-mono">{d.key}</span>
                           </div>
-                        ))}
-                      </div>
+                          <span className="text-[11px] font-medium text-ink-secondary">Download</span>
+                        </div>
+                      ))}
                     </div>
                   );
                 })}
 
                 {summary.totalDifferences === 0 && (
-                  <div className="text-center py-6 text-slate-500">
-                    <CheckCircle2 className="h-8 w-8 text-emerald-500 mx-auto mb-2" />
-                    <p className="text-xs font-semibold text-slate-700">IndexedDB & Cloud are in complete sync</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      No pending uploads, downloads, or conflicts found across all six business modules.
-                    </p>
+                  <div className="text-center py-6 text-ink-muted">
+                    <CheckCircle2 className="h-6 w-6 text-[#15573B] mx-auto mb-2" />
+                    <p className="text-xs font-medium text-ink">Device &amp; Cloud are in sync</p>
+                    <p className="text-[11px] mt-0.5">No pending uploads, downloads, or conflicts.</p>
                   </div>
                 )}
               </div>
             </div>
           )}
 
-          {/* 5. Document Attachments Safety Protection Toggle */}
-          <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 flex items-start gap-2.5">
+          {/* Document Attachments Option */}
+          <label
+            htmlFor="uploadAttachmentsToggle"
+            className="p-3 rounded-lg border border-hairline bg-surface-subtle/50 flex items-start gap-2.5 cursor-pointer"
+          >
             <input
               type="checkbox"
               id="uploadAttachmentsToggle"
               checked={uploadAttachments}
               onChange={(e) => setUploadAttachments(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+              className="mt-0.5 h-4 w-4 rounded border-hairline-strong text-cobalt-700 focus:ring-cobalt-700"
             />
-            <label htmlFor="uploadAttachmentsToggle" className="text-xs text-slate-700 cursor-pointer">
-              <span className="font-semibold block text-slate-800">
-                Synchronize FMD/SD Binary Document Attachments to Server
+            <span className="text-xs text-ink-secondary">
+              <strong className="font-medium text-ink block">
+                Include FMD / SD File Attachments
+              </strong>
+              <span className="text-[11px] text-ink-muted block mt-0.5">
+                Optional. Uploaded scans and certificates stay stored on this device unless checked.
               </span>
-              <span className="text-slate-500 text-[11px] block mt-0.5">
-                Disabled by default. Attachments remain securely stored in browser IndexedDB unless explicitly approved for cloud custody upload.
-              </span>
-            </label>
-          </div>
+            </span>
+          </label>
         </div>
       </Modal>
 
-      {/* Confirmation Dialog before applying sync */}
       <ConfirmDialog
         isOpen={confirmSyncOpen}
         onClose={() => setConfirmSyncOpen(false)}
         onConfirm={handleApplySync}
-        title="Confirm Safe Cloud Synchronization"
-        message={`You are about to reconcile ${summary.totalDifferences} records (${summary.pendingUploadCount} uploads, ${summary.pendingDownloadCount} downloads, ${summary.conflictCount} conflicts resolved). Verified backup "${backupDetails?.filename}" is recorded. Local and cloud data will be updated idempotently.`}
-        confirmText="Apply Reconciled Sync"
-        cancelText="Review Changes"
-        type="primary"
+        title="Confirm Cloud Synchronization"
+        message={`Reconcile ${summary.totalDifferences} record(s) (${summary.pendingUploadCount} uploads, ${summary.pendingDownloadCount} downloads, ${summary.conflictCount} conflicts). Snapshot "${backupDetails?.filename}" is verified.`}
+        confirmText="Apply Sync"
+        cancelText="Review"
+        variant="primary"
         loading={loading}
       />
     </>

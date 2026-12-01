@@ -11,7 +11,7 @@ export const DEFAULT_BILLING_RATES = {
   gst: {
     code: 'gst',
     label: 'Goods & Services Tax (GST)',
-    defaultRate: 18, // 18% standard assumption for government works
+    defaultRate: 18, // 18% standard rate for works & construction contracts
     calculationBase: 'baseAmount', // applied on basic bill value
     description: 'Statutory GST (CGST 9% + SGST 9% or IGST 18%)',
     isStatutory: true,
@@ -45,7 +45,7 @@ export const DEFAULT_BILLING_RATES = {
     standardRate: 2, // 2% (1% CGST + 1% SGST)
     calculationBase: 'baseAmount',
     thresholdAmount: 250000, // Applicable on contract value > ₹2.5 Lakhs
-    description: 'Deduction of tax at source by government departments under Section 51',
+    description: 'Optional GST TDS withholding under Section 51 (when applicable above ₹2.5L)',
     isStatutory: true,
   },
 

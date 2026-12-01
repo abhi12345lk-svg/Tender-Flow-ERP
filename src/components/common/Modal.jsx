@@ -41,44 +41,44 @@ export default function Modal({
   const sizeClass = SIZES[size] || SIZES.md;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
+    <div className="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity duration-200"
+        className="fixed inset-0 bg-ink/45 transition-opacity duration-150"
         onClick={() => !preventBackdropClose && onClose()}
         aria-hidden="true"
       />
 
-      {/* Modal Dialog */}
-      <div className="flex min-h-full items-center justify-center p-2 sm:p-4 md:p-6 text-center">
+      {/* Dialog Container */}
+      <div className="flex min-h-full items-center justify-center p-3 sm:p-5 text-center">
         <div
-          className={`w-full ${sizeClass} transform overflow-hidden rounded-xl bg-white text-left align-middle shadow-2xl transition-all border border-slate-200 flex flex-col max-h-[94vh] sm:max-h-[90vh]`}
+          className={`animate-modal-enter relative w-full ${sizeClass} overflow-hidden rounded-lg bg-surface text-left align-middle shadow-modal border border-hairline flex flex-col max-h-[94vh] sm:max-h-[90vh]`}
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="flex items-start justify-between border-b border-slate-200 px-4 py-3 sm:px-6 sm:py-4 bg-slate-50/80 shrink-0">
-            <div className="pr-3">
-              <h3 className="text-sm sm:text-base font-semibold text-slate-900 leading-snug">{title}</h3>
-              {subtitle && <p className="mt-0.5 text-xs text-slate-500 line-clamp-2">{subtitle}</p>}
+          <div className="flex items-start justify-between border-b border-hairline px-5 py-4 bg-surface shrink-0">
+            <div className="pr-4">
+              <h3 className="text-[15px] font-semibold tracking-tight text-ink leading-snug">{title}</h3>
+              {subtitle && <p className="mt-0.5 text-xs text-ink-muted line-clamp-2">{subtitle}</p>}
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-600 active:bg-slate-200 transition-colors shrink-0"
-              aria-label="Close modal"
+              className="rounded-md p-1.5 text-ink-muted hover:bg-surface-subtle hover:text-ink transition-colors shrink-0"
+              aria-label="Close dialog"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
 
           {/* Body */}
-          <div className="overflow-y-auto px-4 py-3.5 sm:px-6 sm:py-5 flex-1 text-xs sm:text-sm text-slate-700">
+          <div className="overflow-y-auto px-5 py-4 sm:py-5 flex-1 text-[13px] text-ink-secondary">
             {children}
           </div>
 
           {/* Footer */}
           {footer && (
-            <div className="border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-3 shrink-0">
+            <div className="border-t border-hairline bg-surface-subtle/60 px-5 py-3.5 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-2.5 shrink-0">
               {footer}
             </div>
           )}

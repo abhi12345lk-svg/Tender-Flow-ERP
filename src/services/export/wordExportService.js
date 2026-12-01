@@ -150,12 +150,12 @@ export const generateAgreementDocx = async (agreement, options = {}) => {
     });
   });
 
-  const agreementBodyText = agreement.content || `MEMORANDUM OF AGREEMENT executed on this date between TenderFlow Infrastructure Operations (First Party) and ${agreement.contractorName || 'the Contractor'} (Second Party/Contractor).
+  const agreementBodyText = agreement.content || `MEMORANDUM OF AGREEMENT executed on this date between Contracting Client Operations (First Party) and ${agreement.contractorName || 'the Contractor'} (Second Party/Contractor).
 
 1. SCOPE OF PERFORMANCE: The Contractor undertakes to execute, complete and maintain in conformity with the provisions of this contract all works described in Work Order No. ${agreement.workOrderNumber || 'sanctioned works'}.
-2. LIQUIDATED DAMAGES & RETENTION: The Security Deposit and statutory retention shall be regulated strictly according to standard General Conditions of Contract (GCC).
-3. STATUTORY COMPLIANCE: The Contractor shall comply with all statutory requirements including GST deductions, Labour Cess, and Income Tax withholding.
-4. DISPUTE RESOLUTION: Any dispute or difference arising out of or in connection with this agreement shall be settled through official arbitration under the Indian Arbitration and Conciliation Act.`;
+2. LIQUIDATED DAMAGES & RETENTION: The Security Deposit and contractual retention shall be regulated strictly according to standard General Conditions of Contract (GCC).
+3. STATUTORY COMPLIANCE: The Contractor shall comply with all applicable tax and labour requirements including GST deductions, Labour Cess, and Income Tax withholding.
+4. DISPUTE RESOLUTION: Any dispute or difference arising out of or in connection with this agreement shall be settled through arbitration in accordance with the Arbitration and Conciliation Act.`;
 
   const contentParagraphs = agreementBodyText.split('\n\n').map((block) => {
     return new Paragraph({
@@ -222,7 +222,7 @@ export const generateAgreementDocx = async (agreement, options = {}) => {
                 alignment: AlignmentType.RIGHT,
                 spacing: { after: 800 },
                 children: [
-                  new TextRun({ text: 'For and on behalf of the Governor:', size: 19, color: '64748B', font: 'Calibri' }),
+                  new TextRun({ text: 'For and on behalf of the Client:', size: 19, color: '64748B', font: 'Calibri' }),
                 ],
               }),
               new Paragraph({
@@ -235,13 +235,13 @@ export const generateAgreementDocx = async (agreement, options = {}) => {
               new Paragraph({
                 alignment: AlignmentType.RIGHT,
                 children: [
-                  new TextRun({ text: 'Executive Engineer', bold: true, size: 21, font: 'Calibri', color: '0F172A' }),
+                  new TextRun({ text: 'Authorized Signatory', bold: true, size: 21, font: 'Calibri', color: '0F172A' }),
                 ],
               }),
               new Paragraph({
                 alignment: AlignmentType.RIGHT,
                 children: [
-                  new TextRun({ text: 'Public Works Division No. 1', size: 18, color: '64748B', font: 'Calibri' }),
+                  new TextRun({ text: 'Operations & Contract Management', size: 18, color: '64748B', font: 'Calibri' }),
                 ],
               }),
             ],
@@ -288,7 +288,7 @@ export const generateAgreementDocx = async (agreement, options = {}) => {
             spacing: { after: 60 },
             children: [
               new TextRun({
-                text: 'CONTRACT & INFRASTRUCTURE PROJECT MANAGEMENT ENTERPRISE',
+                text: 'TENDERFLOW ERP — WORKS & CONTRACT MANAGEMENT',
                 bold: true,
                 size: 24,
                 font: 'Calibri',
@@ -301,7 +301,7 @@ export const generateAgreementDocx = async (agreement, options = {}) => {
             spacing: { after: 60 },
             children: [
               new TextRun({
-                text: 'COMMERCIAL OPERATIONS & CONTRACT AUDIT DIVISION',
+                text: 'CONTRACTS & COMMERCIAL OPERATIONS',
                 bold: true,
                 size: 22,
                 font: 'Calibri',
@@ -608,7 +608,7 @@ export const generateFmdCustodyDocx = async (fmdItem, language = 'en', editableN
           spacing: { after: 200, line: 280 },
           children: [
             new TextRun({
-              text: `3. The aforementioned SD / FMD shall remain pledged and valid through the contract duration and defect liability period, and shall only be released upon formal sanction by the Executive Engineer.`,
+              text: `3. The aforementioned SD / FMD shall remain pledged and valid through the contract duration and defect liability period, and shall only be released upon formal approval by the Project Director / Authorized Signatory.`,
               size: 21,
               font: 'Calibri',
               color: '1E293B',
@@ -625,7 +625,7 @@ export const generateFmdCustodyDocx = async (fmdItem, language = 'en', editableN
         spacing: { after: 80 },
         children: [
           new TextRun({
-            text: isHindi ? 'विशेष टिप्पणी एवं आदेश (Endorsement):' : 'Special Departmental Endorsement / Remarks:',
+            text: isHindi ? 'विशेष टिप्पणी एवं नोट्स (Endorsement):' : 'Custody Endorsement / Remarks:',
             bold: true,
             size: 20,
             font: 'Calibri',
@@ -686,7 +686,7 @@ export const generateFmdCustodyDocx = async (fmdItem, language = 'en', editableN
               new Paragraph({
                 children: [
                   new TextRun({
-                    text: isHindi ? 'प्रभागीय लेखाकार (DA)' : 'Divisional Accountant (DA)',
+                    text: isHindi ? 'वित्त एवं लेखा प्रबंधक' : 'Finance & Accounts Controller',
                     bold: true,
                     size: 21,
                     font: 'Calibri',
@@ -697,7 +697,7 @@ export const generateFmdCustodyDocx = async (fmdItem, language = 'en', editableN
               new Paragraph({
                 children: [
                   new TextRun({
-                    text: isHindi ? 'लेखा शाखा, खंड-1' : 'Accounts Branch, Division No. 1',
+                    text: isHindi ? 'लेखा एवं अनुबंध प्रभाग' : 'Accounts & Treasury Operations',
                     size: 18,
                     color: '64748B',
                     font: 'Calibri',
@@ -715,7 +715,7 @@ export const generateFmdCustodyDocx = async (fmdItem, language = 'en', editableN
                 spacing: { after: 800 },
                 children: [
                   new TextRun({
-                    text: isHindi ? 'सक्षम प्राधिकारी:' : 'Competent Sanctioning Authority:',
+                    text: isHindi ? 'अधिकृत हस्ताक्षरकर्ता:' : 'Approved & Authorized by:',
                     size: 19,
                     color: '64748B',
                     font: 'Calibri',
@@ -800,7 +800,7 @@ export const generateFmdCustodyDocx = async (fmdItem, language = 'en', editableN
             spacing: { after: 60 },
             children: [
               new TextRun({
-                text: isHindi ? 'अनुबंध एवं निर्माण प्रबंधन प्रणाली' : 'CONTRACT & PROJECT MANAGEMENT ENTERPRISE',
+                text: isHindi ? 'अनुबंध एवं निर्माण प्रबंधन प्रणाली' : 'TENDERFLOW ERP — WORKS & CONTRACT MANAGEMENT',
                 bold: true,
                 size: 24,
                 font: 'Calibri',
@@ -827,8 +827,8 @@ export const generateFmdCustodyDocx = async (fmdItem, language = 'en', editableN
             children: [
               new TextRun({
                 text: isHindi
-                  ? 'प्रबंधन एवं वित्त प्रभाग | प्रपत्र संख्या: TF-SD/2024'
-                  : 'Finance & Contracts Division | Form Ref: TF-SD/2024',
+                  ? 'वित्त एवं अनुबंध प्रभाग | संदर्भ: TF-SD/01'
+                  : 'Finance & Contracts Administration | Form Ref: TF-SD/01',
                 italics: true,
                 size: 18,
                 font: 'Calibri',
@@ -850,7 +850,7 @@ export const generateFmdCustodyDocx = async (fmdItem, language = 'en', editableN
             spacing: { after: 120 },
             children: [
               new TextRun({
-                text: isHindi ? 'विभागीय सत्यापन एवं कानूनी अभिरक्षा प्रमाण' : 'LEGAL VERIFICATION & STATUTORY CUSTODY DECLARATION',
+                text: isHindi ? 'सत्यापन एवं अभिरक्षा घोषणा' : 'VERIFICATION & CUSTODY DECLARATION',
                 bold: true,
                 size: 21,
                 font: 'Calibri',

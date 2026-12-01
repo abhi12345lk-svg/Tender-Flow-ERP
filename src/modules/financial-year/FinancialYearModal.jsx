@@ -25,7 +25,6 @@ export default function FinancialYearModal({ isOpen, onClose, onSave, editingFy 
         description: editingFy.description || '',
       });
     } else {
-      // Default to next FY dates
       const currentYear = new Date().getFullYear();
       setFormData({
         label: `${currentYear}-${currentYear + 1}`,
@@ -71,16 +70,16 @@ export default function FinancialYearModal({ isOpen, onClose, onSave, editingFy 
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={editingFy ? 'Edit Financial Year' : 'Create New Financial Year'}
-      subtitle="Define fiscal accounting cycle dates for government works and billing"
+      title={editingFy ? 'Edit Financial Year' : 'Create Financial Year'}
+      subtitle="Define fiscal cycle boundaries for works and billing ledgers"
       size="md"
       footer={
         <>
           <Button variant="secondary" onClick={onClose} className="w-full sm:w-auto">
             Cancel
           </Button>
-          <Button variant="primary" onClick={handleSubmit} className="w-full sm:w-auto shadow-sm">
-            {editingFy ? 'Save Changes' : 'Create Financial Year'}
+          <Button variant="primary" onClick={handleSubmit} className="w-full sm:w-auto">
+            {editingFy ? 'Save Changes' : 'Create Cycle'}
           </Button>
         </>
       }
@@ -94,7 +93,7 @@ export default function FinancialYearModal({ isOpen, onClose, onSave, editingFy 
           onChange={(e) => setFormData({ ...formData, label: e.target.value })}
           required
           error={errors.label}
-          helperText="Format: 4-digit start year followed by hyphen and 4-digit end year"
+          helperText="Format: YYYY-YYYY"
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -106,7 +105,7 @@ export default function FinancialYearModal({ isOpen, onClose, onSave, editingFy 
             onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
             required
             error={errors.startDate}
-            helperText="Standard Indian FY begins 1st April"
+            helperText="Standard FY begins 1st April"
           />
 
           <Input
@@ -117,35 +116,34 @@ export default function FinancialYearModal({ isOpen, onClose, onSave, editingFy 
             onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
             required
             error={errors.endDate}
-            helperText="Standard Indian FY concludes 31st March"
+            helperText="Standard FY concludes 31st March"
           />
         </div>
 
         <Select
-          label="Initial Status"
+          label="Status"
           name="status"
           value={formData.status}
           onChange={(e) => setFormData({ ...formData, status: e.target.value })}
           options={[
             { value: 'Active', label: 'Active (Current Operational Period)' },
-            { value: 'Upcoming', label: 'Upcoming (Advance Budgeting / Sanctions)' },
-            { value: 'Closed', label: 'Closed (Audited & Locked Period)' },
+            { value: 'Upcoming', label: 'Upcoming (Advance Budgeting)' },
+            { value: 'Closed', label: 'Closed (Audited & Archived)' },
           ]}
           required
         />
 
         <Input
-          label="Description / Department Note"
+          label="Description / Fiscal Notes"
           name="description"
-          placeholder="e.g. Sanctioned under 15th Finance Commission Grant"
+          placeholder="e.g. Annual capital expenditure & maintenance cycle"
           value={formData.description}
           onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-          helperText="Optional reference or remarks"
         />
 
-        <div className="rounded-md bg-amber-50 p-2.5 border border-amber-200 text-xs text-amber-800">
-          <span className="font-semibold">Note:</span> Creating or updating financial years in Step 1 modifies frontend in-memory state. Full database sync occurs in Step 2.
-        </div>
+        <p className="text-[11.5px] text-ink-muted pt-1">
+          Changes save automatically on this device and sync whenever you run Cloud Sync.
+        </p>
       </form>
     </Modal>
   );

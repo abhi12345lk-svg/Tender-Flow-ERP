@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, Search, Filter, Eye, Edit2, Trash2, FileSpreadsheet, Building, AlertCircle, Printer } from 'lucide-react';
+import { Plus, Search, Eye, Edit2, Trash2, FileSpreadsheet, Printer } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import DataTable from '../../components/common/DataTable';
@@ -11,26 +11,71 @@ import WorkOrderDetailModal from './WorkOrderDetailModal';
 import PrintableReportModal from '../../components/common/PrintableReportModal';
 import { exportWorkOrdersExcel } from '../../services/export';
 
+const STATUS_TABS = ['ALL', 'Issued', 'In Progress', 'Completed', 'Draft', 'Terminated'];
+
 export default function WorkOrdersPage() {
-  const { workOrders, addWorkOrder, updateWorkOrder, deleteWorkOrder, subdivisions, financialYears, activeFY, addToast } = useApp();
+  const {
+    workOrders,
+    addWorkOrder,
+    updateWorkOrder,
+    deleteWorkOrder,
+    subdivisions,
+    financialYears,
+    activeFY,
+    addToast,
+  } = useApp();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [subdivisionFilter, setSubdivisionFilter] = useState('ALL');
   const [fyFilter, setFyFilter] = useState('ALL');
 
-  // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  // Modals
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingWo, setEditingWo] = useState(null);
   const [viewingWo, setViewingWo] = useState(null);
   const [deleteTargetId, setDeleteTargetId] = useState(null);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 
-  // Client-side Excel (.xlsx) Register Export
+  const filteredData = workOrders.filter((wo) => {
+    const q = searchTerm.toLowerCase();
+    const matchesSearch =
+      !q ||
+      wo.workOrderNumber?.toLowerCase().includes(q) ||
+      wo.tenderNumber?.toLowerCase().includes(q) ||
+      wo.title?.toLowerCase().includes(q) ||
+      wo.contractorName?.toLowerCase().includes(q) ||
+      wo.td?.toLowerCase().includes(q) ||
+      wo.estimateNumber?.toLowerCase().includes(q);
+
+    const matchesStatus = statusFilter === 'ALL' || wo.status === statusFilter;
+    const matchesSub = subdivisionFilter === 'ALL' || wo.subdivisionId === subdivisionFilter;
+    const matchesFy = fyFilter === 'ALL' || wo.financialYear === fyFilter;
+
+    return matchesSearch && matchesStatus && matchesSub && matchesFy;
+  });
+
+  const paginatedData = filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+  // Portfolio metrics computed over filtered ledger
+  const totalSanctioned = filteredData.reduce((sum, w) => sum + (Number(w.workOrderAmount) || 0), 0);
+  const totalSecurityHeld = filteredData.reduce(
+    (sum, w) => sum + (Number(w.sdAmount) || 0) + (Number(w.emdAmount) || 0),
+    0
+  );
+  const activeOrdersCount = filteredData.filter(
+    (w) => w.status === 'Issued' || w.status === 'In Progress'
+  ).length;
+  const completedOrdersCount = filteredData.filter((w) => w.status === 'Completed').length;
+  const draftOrdersCount = filteredData.filter((w) => w.status === 'Draft').length;
+
+  const totalCountSafe = Math.max(1, filteredData.length);
+  const activePct = Math.round((activeOrdersCount / totalCountSafe) * 100);
+  const completedPct = Math.round((completedOrdersCount / totalCountSafe) * 100);
+  const draftPct = Math.max(0, 100 - activePct - completedPct);
+
   const handleExportExcel = () => {
     if (filteredData.length === 0) {
       addToast({
@@ -47,26 +92,6 @@ export default function WorkOrdersPage() {
       message: `Downloaded work orders register (${filteredData.length} records) as .xlsx.`,
     });
   };
-
-  // Filter logic
-  const filteredData = workOrders.filter((wo) => {
-    const matchesSearch =
-      wo.workOrderNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      wo.tenderNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      wo.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      wo.contractorName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      wo.td?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      wo.estimateNumber?.toLowerCase().includes(searchTerm.toLowerCase());
-
-    const matchesStatus = statusFilter === 'ALL' || wo.status === statusFilter;
-    const matchesSub = subdivisionFilter === 'ALL' || wo.subdivisionId === subdivisionFilter;
-    const matchesFy = fyFilter === 'ALL' || wo.financialYear === fyFilter;
-
-    return matchesSearch && matchesStatus && matchesSub && matchesFy;
-  });
-
-  // Paginated records
-  const paginatedData = filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const handleCreateNew = () => {
     setEditingWo(null);
@@ -93,79 +118,66 @@ export default function WorkOrdersPage() {
     }
   };
 
+  const hasActiveFilters =
+    searchTerm !== '' || statusFilter !== 'ALL' || subdivisionFilter !== 'ALL' || fyFilter !== 'ALL';
+
   const columns = [
     {
-      header: 'Work Order No.',
+      header: 'Work Order',
       key: 'workOrderNumber',
       render: (val, row) => (
         <div>
           <button
+            type="button"
             onClick={() => setViewingWo(row)}
-            className="font-bold text-blue-700 hover:text-blue-900 font-mono text-xs hover:underline text-left block"
+            className="font-semibold text-cobalt-700 hover:text-cobalt-900 font-mono text-[12.5px] hover:underline text-left block"
           >
             {val}
           </button>
-          <span className="text-[11px] text-slate-500 font-mono">TN: {row.tenderNumber}</span>
+          <span className="text-[11px] text-ink-muted font-mono block">
+            TN: {row.tenderNumber} &middot; {formatDate(row.workOrderDate)}
+          </span>
         </div>
       ),
     },
     {
-      header: 'Work Description / Contractor',
+      header: 'Project & Contractor',
       key: 'title',
       render: (val, row) => (
-        <div className="max-w-xs truncate">
-          <span className="font-medium text-slate-800 text-xs block truncate" title={val}>
-            {val || 'Infrastructure Works'}
+        <div className="min-w-0 max-w-[260px]">
+          <span className="font-medium text-ink text-[12.5px] block leading-snug line-clamp-1" title={val}>
+            {val || 'Project Work Order'}
           </span>
-          <span className="text-[11px] text-slate-500 block truncate" title={row.contractorName}>
-            {row.contractorName || 'Govt. Agency'}
+          <span className="text-[11px] text-ink-muted block truncate" title={row.contractorName}>
+            {row.contractorName || 'Registered Contractor'}
+            {row.subdivisionName ? ` · ${row.subdivisionName}` : ''}
           </span>
         </div>
       ),
     },
     {
-      header: 'WO Date',
-      key: 'workOrderDate',
-      render: (val) => formatDate(val),
-    },
-    {
-      header: 'TD',
+      header: 'TD / Est.',
       key: 'td',
-      render: (val) => <span className="font-mono text-xs text-slate-700">{val || '-'}</span>,
+      render: (val, row) => (
+        <div className="font-mono text-[11.5px]">
+          <span className="text-ink block">{val || '—'}</span>
+          {row.estimateNumber && <span className="text-ink-muted text-[10.5px] block">{row.estimateNumber}</span>}
+        </div>
+      ),
     },
     {
-      header: 'Estimate No.',
-      key: 'estimateNumber',
-      render: (val) => <span className="text-xs text-slate-600 font-mono">{val || '-'}</span>,
-    },
-    {
-      header: 'Work Order Amount',
+      header: 'Value & Deposits',
       key: 'workOrderAmount',
       align: 'right',
-      render: (val) => (
-        <span className="font-semibold text-slate-900 font-mono text-xs">
-          {formatCurrency(val)}
-        </span>
-      ),
-    },
-    {
-      header: 'EMD / SD Amount',
-      key: 'sdAmount',
-      align: 'right',
-      render: (_, row) => (
-        <div className="text-right">
-          <div className="text-xs text-slate-700 font-mono">SD: {formatCurrency(row.sdAmount)}</div>
-          <div className="text-[10px] text-slate-500 font-mono">EMD: {formatCurrency(row.emdAmount)}</div>
+      render: (val, row) => (
+        <div className="text-right font-mono tabular-nums">
+          <span className="font-semibold text-ink text-[12.5px] block">
+            {formatCurrency(val)}
+          </span>
+          <span className="text-[10.5px] text-ink-muted block">
+            SD {formatCurrency(row.sdAmount)} &middot; EMD {formatCurrency(row.emdAmount)}
+          </span>
         </div>
-      ),
-    },
-    {
-      header: 'Subdivision',
-      key: 'subdivisionName',
-      render: (val) => (
-        <span className="text-xs text-slate-700 truncate max-w-[140px] block" title={val}>
-          {val || 'General'}
-        </span>
       ),
     },
     {
@@ -178,24 +190,27 @@ export default function WorkOrdersPage() {
       key: 'actions',
       align: 'right',
       render: (_, row) => (
-        <div className="flex items-center justify-end gap-1">
+        <div className="flex items-center justify-end gap-0.5">
           <button
+            type="button"
             onClick={() => setViewingWo(row)}
-            className="p-1.5 rounded text-slate-500 hover:text-blue-600 hover:bg-slate-100 transition-colors"
-            title="View Full Details"
+            className="p-1.5 rounded text-ink-muted hover:text-cobalt-700 hover:bg-surface-subtle transition-colors"
+            title="Inspect Work Order"
           >
             <Eye className="h-3.5 w-3.5" />
           </button>
           <button
+            type="button"
             onClick={() => handleEdit(row)}
-            className="p-1.5 rounded text-slate-500 hover:text-blue-600 hover:bg-slate-100 transition-colors"
+            className="p-1.5 rounded text-ink-muted hover:text-cobalt-700 hover:bg-surface-subtle transition-colors"
             title="Edit Work Order"
           >
             <Edit2 className="h-3.5 w-3.5" />
           </button>
           <button
+            type="button"
             onClick={() => setDeleteTargetId(row.id)}
-            className="p-1.5 rounded text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+            className="p-1.5 rounded text-ink-muted hover:text-[#A61B1B] hover:bg-[#FDF0F0] transition-colors"
             title="Delete Work Order"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -205,142 +220,218 @@ export default function WorkOrdersPage() {
     },
   ];
 
+  const tableToolbar = (
+    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      {/* Status Segmented Tabs */}
+      <div className="flex flex-wrap items-center gap-1">
+        {STATUS_TABS.map((status) => {
+          const active = statusFilter === status;
+          const count =
+            status === 'ALL'
+              ? workOrders.length
+              : workOrders.filter((w) => w.status === status).length;
+          return (
+            <button
+              key={status}
+              type="button"
+              onClick={() => {
+                setStatusFilter(status);
+                setCurrentPage(1);
+              }}
+              className={`px-2.5 py-1 rounded text-xs transition-colors ${
+                active
+                  ? 'bg-ink text-white font-medium'
+                  : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink'
+              }`}
+            >
+              {status === 'ALL' ? 'All' : status}{' '}
+              <span className={`font-mono text-[10.5px] ml-0.5 ${active ? 'text-white/75' : 'text-ink-muted'}`}>
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Search & Scoped Filters */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <div className="relative flex-1 sm:w-60">
+          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-muted" />
+          <input
+            type="text"
+            placeholder="Search WO#, Tender#, TD..."
+            value={searchTerm}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface focus:outline-none focus:border-cobalt-700"
+          />
+        </div>
+
+        <select
+          value={subdivisionFilter}
+          onChange={(e) => {
+            setSubdivisionFilter(e.target.value);
+            setCurrentPage(1);
+          }}
+          className="px-2.5 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface text-ink-secondary focus:outline-none focus:border-cobalt-700 cursor-pointer"
+          aria-label="Filter by subdivision"
+        >
+          <option value="ALL">All Subdivisions</option>
+          {subdivisions.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={fyFilter}
+          onChange={(e) => {
+            setFyFilter(e.target.value);
+            setCurrentPage(1);
+          }}
+          className="px-2.5 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface text-ink-secondary focus:outline-none focus:border-cobalt-700 cursor-pointer"
+          aria-label="Filter by financial year"
+        >
+          <option value="ALL">All Years</option>
+          {financialYears.map((fy) => (
+            <option key={fy.id} value={fy.label}>
+              FY {fy.label}
+            </option>
+          ))}
+        </select>
+
+        {hasActiveFilters && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchTerm('');
+              setStatusFilter('ALL');
+              setSubdivisionFilter('ALL');
+              setFyFilter('ALL');
+              setCurrentPage(1);
+            }}
+            className="text-xs font-medium text-cobalt-700 hover:underline px-1.5 whitespace-nowrap"
+          >
+            Reset
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      {/* Editorial Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">
-              Work Order Management
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-[22px] font-semibold tracking-tight text-ink leading-tight">
+              Work Orders
             </h1>
-            <span className="text-[10px] bg-blue-100 text-blue-800 font-semibold px-2 py-0.5 rounded">
-              Active FY: {useApp().activeFY}
+            <span className="font-mono text-[11px] font-medium text-cobalt-700 bg-cobalt-50 border border-cobalt-200 px-2 py-0.5 rounded">
+              FY {activeFY}
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Manage work orders, baseline sanctioned amounts, project agreements, and execution timelines.
+          <p className="text-[13px] text-ink-secondary mt-1">
+            Sanctioned contracts, tender references, security deposits, and execution milestones.
           </p>
         </div>
 
-        <div className="flex flex-wrap sm:flex-nowrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
-          <Button
-            variant="outline"
-            icon={FileSpreadsheet}
-            onClick={handleExportExcel}
-            className="w-full sm:w-auto text-xs"
-            title="Export filtered work orders to Excel (.xlsx)"
-          >
-            Export Excel (.xlsx)
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+          <Button variant="secondary" size="sm" icon={FileSpreadsheet} onClick={handleExportExcel}>
+            Export .xlsx
           </Button>
-          <Button
-            variant="outline"
-            icon={Printer}
-            onClick={() => setIsReportModalOpen(true)}
-            className="w-full sm:w-auto text-xs"
-            title="Print or save A4 PDF work order register report"
-          >
-            Print / PDF Register
+          <Button variant="secondary" size="sm" icon={Printer} onClick={() => setIsReportModalOpen(true)}>
+            Print Register
           </Button>
-          <Button icon={Plus} onClick={handleCreateNew} className="w-full sm:w-auto shadow-sm">
+          <Button size="sm" icon={Plus} onClick={handleCreateNew}>
             Create Work Order
           </Button>
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-          {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 sm:top-2 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search by WO#, Tender#, Title, TD..."
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="w-full pl-9 pr-3 py-2 sm:py-1.5 text-base sm:text-xs rounded-md border border-slate-300 focus:outline-none focus:border-blue-600 min-h-[40px] sm:min-h-0"
-            />
+      {/* Asymmetric Portfolio Ledger Bar */}
+      <div className="bg-surface rounded-lg border border-hairline shadow-card grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-hairline">
+        {/* Primary Sanctioned Anchor (5 cols) */}
+        <div className="lg:col-span-5 p-5 flex flex-col justify-between gap-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-xs font-medium text-ink-muted">Sanctioned Portfolio Value</span>
+            <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+              {filteredData.length} {filteredData.length === 1 ? 'order' : 'orders'}
+            </span>
           </div>
 
-          {/* Status Filter */}
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="px-3 py-2 sm:py-1.5 text-base sm:text-xs rounded-md border border-slate-300 bg-white text-slate-700 focus:outline-none focus:border-blue-600 min-h-[40px] sm:min-h-0 cursor-pointer"
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="Draft">Draft</option>
-            <option value="Issued">Issued</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Completed">Completed</option>
-            <option value="Terminated">Terminated</option>
-          </select>
+          <div className="font-mono text-2xl font-semibold tracking-tight text-ink tabular-nums">
+            {formatCurrency(totalSanctioned)}
+          </div>
 
-          {/* Subdivision Filter */}
-          <select
-            value={subdivisionFilter}
-            onChange={(e) => {
-              setSubdivisionFilter(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="px-3 py-2 sm:py-1.5 text-base sm:text-xs rounded-md border border-slate-300 bg-white text-slate-700 focus:outline-none focus:border-blue-600 min-h-[40px] sm:min-h-0 cursor-pointer"
-          >
-            <option value="ALL">All Subdivisions</option>
-            {subdivisions.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-
-          {/* FY Filter */}
-          <select
-            value={fyFilter}
-            onChange={(e) => {
-              setFyFilter(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="px-3 py-2 sm:py-1.5 text-base sm:text-xs rounded-md border border-slate-300 bg-white text-slate-700 focus:outline-none focus:border-blue-600 min-h-[40px] sm:min-h-0 cursor-pointer"
-          >
-            <option value="ALL">All Financial Years</option>
-            {financialYears.map((fy) => (
-              <option key={fy.id} value={fy.label}>
-                FY {fy.label}
-              </option>
-            ))}
-          </select>
+          {filteredData.length > 0 ? (
+            <div className="space-y-1.5">
+              <div className="h-1.5 w-full rounded-full bg-surface-subtle overflow-hidden flex">
+                <div className="bg-cobalt-700 transition-all duration-300" style={{ width: `${activePct}%` }} />
+                <div className="bg-[#15573B] transition-all duration-300" style={{ width: `${completedPct}%` }} />
+                <div className="bg-[#B45309] transition-all duration-300" style={{ width: `${draftPct}%` }} />
+              </div>
+              <div className="flex items-center gap-4 text-[11px] text-ink-muted font-mono tabular-nums">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-cobalt-700" />
+                  Active {activeOrdersCount}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#15573B]" />
+                  Completed {completedOrdersCount}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#B45309]" />
+                  Draft {draftOrdersCount}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-ink-muted">No sanctioned work orders in current filter view.</p>
+          )}
         </div>
 
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 text-xs text-slate-500 pt-2 border-t border-slate-100">
-          <span>
-            Showing <strong className="text-slate-800">{filteredData.length}</strong> matching work order(s)
-          </span>
-          {(searchTerm || statusFilter !== 'ALL' || subdivisionFilter !== 'ALL' || fyFilter !== 'ALL') && (
-            <button
-              onClick={() => {
-                setSearchTerm('');
-                setStatusFilter('ALL');
-                setSubdivisionFilter('ALL');
-                setFyFilter('ALL');
-                setCurrentPage(1);
-              }}
-              className="text-blue-600 hover:underline font-medium py-1"
-            >
-              Reset Filters
-            </button>
-          )}
+        {/* Secondary Ledger Figures (7 cols) */}
+        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-hairline">
+          <div className="p-5 flex flex-col justify-between gap-2">
+            <span className="text-xs font-medium text-ink-muted">Active Execution</span>
+            <div>
+              <div className="font-mono text-xl font-semibold tabular-nums text-ink">
+                {activeOrdersCount}
+              </div>
+              <span className="text-[11px] text-ink-muted">Issued or in progress</span>
+            </div>
+          </div>
+
+          <div className="p-5 flex flex-col justify-between gap-2">
+            <span className="text-xs font-medium text-ink-muted">Security &amp; EMD Held</span>
+            <div>
+              <div className="font-mono text-xl font-semibold tabular-nums text-ink">
+                {formatCurrency(totalSecurityHeld)}
+              </div>
+              <span className="text-[11px] text-ink-muted">Combined SD + EMD</span>
+            </div>
+          </div>
+
+          <div className="p-5 flex flex-col justify-between gap-2">
+            <span className="text-xs font-medium text-ink-muted">Completed Works</span>
+            <div>
+              <div className="font-mono text-xl font-semibold tabular-nums text-[#15573B]">
+                {completedOrdersCount}
+              </div>
+              <span className="text-[11px] text-ink-muted">Ready for closure</span>
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Work Orders Data Table */}
+      {/* Unified Work Orders Table */}
       <DataTable
+        toolbar={tableToolbar}
         columns={columns}
         data={paginatedData}
         currentPage={currentPage}
@@ -349,12 +440,11 @@ export default function WorkOrdersPage() {
         onPageChange={setCurrentPage}
         onPageSizeChange={setPageSize}
         emptyTitle="No Work Orders Found"
-        emptyDescription="No records match your filters. Try clearing the search query or create a new Work Order."
+        emptyDescription="No records match your filters. Clear active filters or issue a new Work Order."
         emptyActionLabel="Create Work Order"
         onEmptyAction={handleCreateNew}
       />
 
-      {/* Create / Edit Modal */}
       <WorkOrderModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
@@ -362,7 +452,6 @@ export default function WorkOrdersPage() {
         editingWorkOrder={editingWo}
       />
 
-      {/* Details View Modal */}
       <WorkOrderDetailModal
         isOpen={Boolean(viewingWo)}
         onClose={() => setViewingWo(null)}
@@ -370,7 +459,6 @@ export default function WorkOrdersPage() {
         onEdit={handleEdit}
       />
 
-      {/* Printable Work Orders Register Report Modal */}
       <PrintableReportModal
         isOpen={isReportModalOpen}
         onClose={() => setIsReportModalOpen(false)}
@@ -382,14 +470,13 @@ export default function WorkOrdersPage() {
         onExportExcel={handleExportExcel}
       />
 
-      {/* Delete Confirmation */}
       <ConfirmDialog
         isOpen={Boolean(deleteTargetId)}
         onClose={() => setDeleteTargetId(null)}
         onConfirm={confirmDelete}
         title="Delete Work Order?"
         message="Are you sure you want to delete this Work Order? Associated agreements or bills in the current session will remain intact."
-        confirmText="Confirm Delete"
+        confirmText="Delete Work Order"
       />
     </div>
   );

@@ -1,7 +1,7 @@
 /**
- * TenderFlow ERP — Divisional Audit Trail Service
+ * TenderFlow ERP — Activity & Audit Trail Service
  *
- * Records auditable government actions across all six core modules:
+ * Records auditable commercial ERP actions across all six core modules:
  * - Create, update, delete, restore, and approved cloud sync actions.
  * - Captures: timestamp, authenticated actor, entity, record ID, action, changed-fields summary.
  * - Strictly strips secrets, tokens, and binary/dataUrl document payloads.
@@ -82,13 +82,13 @@ export const getActiveActor = () => {
       const stored = window.sessionStorage.getItem('tenderflow_officer');
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (parsed.name) return `${parsed.name} (${parsed.role || 'Officer'})`;
+        if (parsed.name) return `${parsed.name} (${parsed.role || 'User'})`;
       }
     }
   } catch {
     // Ignore storage parse errors
   }
-  return 'Divisional Officer';
+  return 'Workspace User';
 };
 
 class AuditService {
@@ -185,7 +185,7 @@ class AuditService {
       action: 'RESTORE',
       status: 'success',
       actor,
-      details: `Restored ${recordCount} records from verified JSON backup. ${details}`.trim(),
+      details: `Restored ${recordCount} records from backup file. ${details}`.trim(),
     });
   }
 

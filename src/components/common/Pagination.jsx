@@ -14,22 +14,22 @@ export default function Pagination({
   const endItem = Math.min(totalItems, currentPage * pageSize);
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-3 sm:px-4 py-3 bg-white border-t border-slate-200 text-xs text-slate-600">
-      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 sm:gap-3 text-center sm:text-left">
-        <span>
-          Showing <span className="font-semibold text-slate-900">{startItem}</span> to{' '}
-          <span className="font-semibold text-slate-900">{endItem}</span> of{' '}
-          <span className="font-semibold text-slate-900">{totalItems}</span>
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-2.5 bg-surface border-t border-hairline text-xs text-ink-secondary">
+      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 sm:gap-3">
+        <span className="tabular-nums">
+          Showing <span className="font-medium text-ink">{startItem}</span>&ndash;
+          <span className="font-medium text-ink">{endItem}</span> of{' '}
+          <span className="font-medium text-ink">{totalItems}</span>
         </span>
 
         {onPageSizeChange && (
-          <div className="flex items-center gap-1.5 ml-1 sm:ml-2">
-            <span className="text-slate-400">|</span>
-            <span className="text-slate-500">Rows:</span>
+          <div className="flex items-center gap-1.5 pl-2 border-l border-hairline">
+            <span className="text-ink-muted">Rows</span>
             <select
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="border border-slate-300 rounded px-1.5 py-1 text-xs bg-white text-slate-700 hover:border-slate-400 focus:outline-none focus:border-blue-600 min-h-[32px]"
+              className="border border-hairline-strong rounded px-1.5 py-0.5 text-xs font-mono bg-surface text-ink hover:border-[#BEB9AE] focus:outline-none focus:border-cobalt-700 cursor-pointer"
+              aria-label="Rows per page"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>
@@ -41,29 +41,31 @@ export default function Pagination({
         )}
       </div>
 
-      <div className="inline-flex items-center gap-1">
+      <div className="inline-flex items-center gap-1.5">
         <button
+          type="button"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage <= 1}
-          className="inline-flex items-center justify-center p-2 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors min-h-[36px] min-w-[36px]"
+          className="inline-flex items-center justify-center h-7 w-7 rounded border border-hairline-strong bg-surface text-ink-secondary hover:bg-surface-hover hover:text-ink disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           title="Previous Page"
           aria-label="Previous Page"
         >
-          <ChevronLeft className="h-4 w-4" />
+          <ChevronLeft className="h-3.5 w-3.5" />
         </button>
 
-        <span className="px-3 py-1 font-medium text-slate-700 text-xs">
-          Page {currentPage} of {totalPages}
+        <span className="px-2 font-mono text-[11.5px] tabular-nums text-ink-secondary">
+          {currentPage} / {totalPages}
         </span>
 
         <button
+          type="button"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage >= totalPages}
-          className="inline-flex items-center justify-center p-2 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors min-h-[36px] min-w-[36px]"
+          className="inline-flex items-center justify-center h-7 w-7 rounded border border-hairline-strong bg-surface text-ink-secondary hover:bg-surface-hover hover:text-ink disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           title="Next Page"
           aria-label="Next Page"
         >
-          <ChevronRight className="h-4 w-4" />
+          <ChevronRight className="h-3.5 w-3.5" />
         </button>
       </div>
     </div>

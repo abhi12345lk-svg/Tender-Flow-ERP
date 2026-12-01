@@ -184,20 +184,34 @@ export const exportBillingExcel = (billingList = [], options = {}) => {
 
   const rows = billingList.map((bill, idx) => {
     const basic = Number(bill.amount) || 0;
-    const gstRate = Number(bill.gstRate) || 18;
-    const gstAmount = Number(bill.gstAmount) ?? (basic * gstRate) / 100;
-    const gross = Number(bill.totalAmount) || basic + gstAmount;
+    const gstRate =
+      bill.gstRate !== undefined && bill.gstRate !== null && bill.gstRate !== ''
+        ? Number(bill.gstRate)
+        : 18;
+    const gstAmount =
+      bill.gstAmount !== undefined && bill.gstAmount !== null && !isNaN(Number(bill.gstAmount))
+        ? Number(bill.gstAmount)
+        : (basic * gstRate) / 100;
+    const gross =
+      bill.totalAmount !== undefined && bill.totalAmount !== null && !isNaN(Number(bill.totalAmount))
+        ? Number(bill.totalAmount)
+        : basic + gstAmount;
 
     const ded = bill.deductions || {};
     const itTds = Number(ded.tdsAmount) || 0;
-    const gstTdsVal = Number(ded.gstTds) || 0;
+    const gstTdsVal = Number(ded.gstTdsAmount ?? ded.gstTds) || 0;
     const labourCessVal = Number(ded.labourCess) || 0;
     const sdVal = Number(ded.sdAmount) || 0;
-    const royaltyVal = Number(ded.royalty || ded.penalty || 0);
+    const royaltyVal = (Number(ded.royalty) || 0) + (Number(ded.penalty) || 0);
 
     const rowTotalDeductions =
-      Number(bill.totalDeductions) ?? (itTds + gstTdsVal + labourCessVal + sdVal + royaltyVal);
-    const net = Number(bill.netPayable) ?? (gross - rowTotalDeductions);
+      bill.totalDeductions !== undefined && bill.totalDeductions !== null && !isNaN(Number(bill.totalDeductions))
+        ? Number(bill.totalDeductions)
+        : itTds + gstTdsVal + labourCessVal + sdVal + royaltyVal;
+    const net =
+      bill.netPayable !== undefined && bill.netPayable !== null && !isNaN(Number(bill.netPayable))
+        ? Number(bill.netPayable)
+        : Math.max(0, gross - rowTotalDeductions);
 
     totalBasic += basic;
     totalGst += gstAmount;
@@ -229,8 +243,8 @@ export const exportBillingExcel = (billingList = [], options = {}) => {
       royaltyVal,
       rowTotalDeductions,
       net,
-      formatDate(bill.dateOfCompletion),
-      formatDate(bill.dateOfHandover),
+      formatDate(bill.dateOfCompletion || bill.completionDate),
+      formatDate(bill.dateOfHandover || bill.handoverDate),
       bill.status || 'Draft',
     ];
   });
@@ -324,7 +338,7 @@ export const exportSubdivisionsExcel = (subdivisions = [], workOrders = [], opti
     // Match work orders belonging to this subdivision
     const matchedWos = workOrders.filter(
       (wo) =>
-        (subId && wo.subdivisionId === subId) ||
+        (subId && (wo.subdivisionId === subId || wo.subdivision?._id === subId)) ||
         (subCode && wo.subdivisionId === subCode) ||
         (subName && wo.subdivisionName === subName)
     );
@@ -342,8 +356,8 @@ export const exportSubdivisionsExcel = (subdivisions = [], workOrders = [], opti
       idx + 1,
       sub.code || '-',
       sub.name || '-',
-      sub.divisionName || 'Division No. 1',
-      sub.inchargeName || sub.headOfSubdivision || '-',
+      sub.divisionName || 'Operating Unit',
+      sub.inCharge || sub.inchargeName || sub.headOfSubdivision || '-',
       sub.contactNumber || sub.phone || '-',
       sub.email || '-',
       sub.location || sub.address || '-',
@@ -406,14 +420,15 @@ export const exportFinancialYearsExcel = (financialYears = [], workOrders = [], 
     'Active Selection',
     'Work Orders Count',
     'Total Sanctioned Budget Utilized (₹)',
-    'Remarks / Gazetted Reference',
+    'Notes / Reference',
   ];
 
   let totalWos = 0;
   let totalBudget = 0;
 
   const rows = financialYears.map((fy, idx) => {
-    const fyCode = fy.year || fy.financialYear;
+    const fyCode = fy.label || fy.year || fy.financialYear;
+    const isCurrentFy = Boolean(fy.isCurrent ?? fy.isActive);
     const matchedWos = workOrders.filter((wo) => wo.financialYear === fyCode);
     const woCount = matchedWos.length;
     const budgetUtilized = matchedWos.reduce(
@@ -429,11 +444,11 @@ export const exportFinancialYearsExcel = (financialYears = [], workOrders = [], 
       fyCode || '-',
       formatDate(fy.startDate),
       formatDate(fy.endDate),
-      fy.status || (fy.isActive ? 'Active' : 'Closed'),
-      fy.isActive ? 'CURRENT ACTIVE FY' : 'Historical',
+      fy.status || (isCurrentFy ? 'Active' : 'Closed'),
+      isCurrentFy ? 'CURRENT ACTIVE FY' : 'Historical',
       woCount,
       budgetUtilized,
-      fy.remarks || fy.description || '-',
+      fy.description || fy.remarks || '-',
     ];
   });
 
