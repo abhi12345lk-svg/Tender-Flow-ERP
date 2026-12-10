@@ -1,16 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Wifi, WifiOff, Database, Cloud, HardDrive, X } from 'lucide-react';
+import { Wifi, WifiOff, Database, HardDrive, X } from 'lucide-react';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
-import { useApp } from '../../context/AppContext';
 import DataManagementModal from '../common/DataManagementModal';
 
 /**
  * NetworkStatusBadge
- * Real-time browser, local IndexedDB, and cloud backend status indicator.
+ * Real-time browser and local IndexedDB offline-ready status indicator.
  */
 export default function NetworkStatusBadge() {
   const { isOnline } = useNetworkStatus();
-  const { isBackendConnected, openSyncModal } = useApp();
   const [open, setOpen] = useState(false);
   const [dataModalOpen, setDataModalOpen] = useState(false);
   const popoverRef = useRef(null);
@@ -25,19 +23,9 @@ export default function NetworkStatusBadge() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  let dotColor = 'bg-emerald-600';
-  let statusTextColor = 'text-emerald-800';
-  let label = 'Online';
-
-  if (!isOnline) {
-    dotColor = 'bg-rose-600';
-    statusTextColor = 'text-rose-800';
-    label = 'Offline';
-  } else if (!isBackendConnected) {
-    dotColor = 'bg-amber-600';
-    statusTextColor = 'text-ink-secondary';
-    label = 'Local Mode';
-  }
+  const dotColor = isOnline ? 'bg-emerald-600' : 'bg-amber-600';
+  const statusTextColor = isOnline ? 'text-emerald-800' : 'text-ink-secondary';
+  const label = 'Offline Ready';
 
   return (
     <div className="relative" ref={popoverRef}>
@@ -95,36 +83,13 @@ export default function NetworkStatusBadge() {
               <dd className="font-medium text-[11.5px] text-ink">Active</dd>
             </div>
 
-            <div className="py-2 flex items-center justify-between">
-              <dt className="flex items-center gap-2 text-ink-secondary">
-                <Cloud className="h-3.5 w-3.5 text-ink-muted" />
-                <span>Cloud Sync Server</span>
-              </dt>
-              <dd className={`font-medium ${isBackendConnected ? 'text-emerald-800' : 'text-amber-800'}`}>
-                {isBackendConnected ? 'Connected' : 'Offline Mode'}
-              </dd>
-            </div>
           </dl>
 
           <p className="text-[11px] text-ink-muted leading-relaxed pt-2 border-t border-hairline">
-            {isOnline
-              ? 'All work orders, billing, and records save automatically on this device.'
-              : 'You are offline. All modules and document exports continue working seamlessly.'}
+            All work orders, billing calculations, and PDF exports run 100% offline and save directly on this device.
           </p>
 
           <div className="mt-3 flex flex-col gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                openSyncModal();
-              }}
-              className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md border border-cobalt-200 bg-cobalt-50 hover:bg-cobalt-100/70 text-xs font-medium text-cobalt-800 transition-colors"
-            >
-              <Cloud className="h-3.5 w-3.5" />
-              <span>Open Cloud Sync</span>
-            </button>
-
             <button
               type="button"
               onClick={() => {

@@ -60,20 +60,7 @@ export default function WorkOrderDetailModal({ isOpen, onClose, workOrder, onEdi
 
       try {
         setLoadingRelated(true);
-        let relatedData = null;
-
-        try {
-          const res = await api.workOrders.getById(woId);
-          if (res?.data?.related) {
-            relatedData = res.data.related;
-          }
-        } catch {
-          // Offline fallback
-        }
-
-        if (!relatedData) {
-          relatedData = await dataService.getRelatedRecordsForWorkOrder(workOrder);
-        }
+        let relatedData = await dataService.getRelatedRecordsForWorkOrder(workOrder);
 
         setRelated(relatedData);
       } catch (err) {

@@ -214,7 +214,7 @@ export default function FinancialYearModal({ isOpen, onClose, onSave, editingFy 
         />
 
         <p className="text-[11.5px] text-ink-muted pt-1">
-          Changes save automatically on this device and sync whenever you run Cloud Sync.
+          Changes save automatically on this device for offline access.
         </p>
       </form>
     </Modal>

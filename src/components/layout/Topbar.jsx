@@ -7,7 +7,6 @@ import {
   Shield,
   ChevronDown,
   Database,
-  Cloud,
   CheckCircle2,
   AlertTriangle,
 } from 'lucide-react';
@@ -18,7 +17,6 @@ import Modal from '../common/Modal';
 import Button from '../common/Button';
 import NetworkStatusBadge from './NetworkStatusBadge';
 import DataManagementModal from '../common/DataManagementModal';
-import CloudSyncModal from '../common/CloudSyncModal';
 import AuditTrailModal from '../common/AuditTrailModal';
 import { summarizeFmdExpiries } from '../../services/fmd/fmdExpiryService';
 
@@ -44,10 +42,6 @@ export default function Topbar({ onToggleSidebar }) {
     fmdList,
     workOrders,
     billingList,
-    isSyncModalOpen,
-    setIsSyncModalOpen,
-    openSyncModal,
-    isBackendConnected,
   } = useApp();
 
   const [profileOpen, setProfileOpen] = useState(false);
@@ -116,20 +110,6 @@ export default function Topbar({ onToggleSidebar }) {
           >
             <Database className="h-3.5 w-3.5 shrink-0 stroke-[1.75]" />
             <span>Backup</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={openSyncModal}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cobalt-600 ${
-              isBackendConnected
-                ? 'bg-cobalt-50 text-cobalt-700 border-cobalt-200 hover:bg-cobalt-100/70'
-                : 'bg-surface text-ink-secondary border-hairline-strong hover:text-ink hover:bg-surface-hover'
-            }`}
-            title="Review differences and synchronize with cloud"
-          >
-            <Cloud className="h-3.5 w-3.5 shrink-0 stroke-[1.75]" />
-            <span className="hidden sm:inline">Cloud Sync</span>
           </button>
 
           <span className="hidden sm:block h-4 w-px bg-hairline-strong" aria-hidden="true" />
@@ -292,20 +272,6 @@ export default function Topbar({ onToggleSidebar }) {
                     <span>Activity History</span>
                   </button>
                 </div>
-
-                <div className="border-t border-hairline pt-1 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileOpen(false);
-                      openSyncModal();
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-cobalt-700 hover:bg-cobalt-50 font-medium transition-colors text-left"
-                  >
-                    <Cloud className="h-3.5 w-3.5 shrink-0" />
-                    <span>Cloud Synchronization</span>
-                  </button>
-                </div>
               </div>
             )}
           </div>
@@ -358,26 +324,20 @@ export default function Topbar({ onToggleSidebar }) {
               </dd>
             </div>
             <div className="py-2.5 flex items-center justify-between gap-4">
-              <dt className="text-ink-muted">Cloud Sync Status</dt>
-              <dd className="font-medium text-right">
-                {isBackendConnected ? (
-                  <span className="text-emerald-700">Connected (Ready to Sync)</span>
-                ) : (
-                  <span className="text-ink-secondary">Offline Mode</span>
-                )}
+              <dt className="text-ink-muted">Data &amp; Export Mode</dt>
+              <dd className="font-medium text-emerald-700 text-right">
+                Pure Offline &amp; Direct PDF
               </dd>
             </div>
           </dl>
 
           <p className="text-[11.5px] text-ink-muted leading-relaxed pt-1">
-            All work orders, billing calculations, and exports save automatically on your device first. Use{' '}
-            <strong className="text-ink">Cloud Sync</strong> whenever you want to sync records across devices.
+            All work orders, billing calculations, and PDF/Word/Excel exports work 100% offline and save directly on this device.
           </p>
         </div>
       </Modal>
 
       <DataManagementModal isOpen={dataModalOpen} onClose={() => setDataModalOpen(false)} />
-      <CloudSyncModal isOpen={isSyncModalOpen} onClose={() => setIsSyncModalOpen(false)} />
       <AuditTrailModal isOpen={auditModalOpen} onClose={() => setAuditModalOpen(false)} />
     </>
   );

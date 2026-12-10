@@ -96,16 +96,8 @@ export function AppProvider({ children }) {
   // 2. Health check to determine backend connectivity WITHOUT blind automatic overwriting.
   // Full synchronization is explicit and user-controlled via CloudSyncModal.
   const checkBackendConnectivity = async () => {
-    try {
-      const health = await api.health.check();
-      const isHealthy = health?.status === 'healthy';
-      setIsBackendConnected(isHealthy);
-      return isHealthy;
-    } catch (err) {
-      setIsBackendConnected(false);
-      console.warn('[AppContext] Running in offline standalone mode:', err.message);
-      return false;
-    }
+    setIsBackendConnected(false);
+    return false;
   };
 
   useEffect(() => {
