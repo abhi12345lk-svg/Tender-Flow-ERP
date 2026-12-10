@@ -97,16 +97,12 @@ export default function FinancialYearModal({ isOpen, onClose, onSave, editingFy 
 
     if (!formData.startDate) {
       errs.startDate = 'Start date is required';
-    } else if (expectedStartYear !== null && !errs.label && formData.startDate !== `${expectedStartYear}-04-01`) {
-      errs.startDate = `Start date must be 1st April (${expectedStartYear}-04-01)`;
     }
 
     if (!formData.endDate) {
       errs.endDate = 'End date is required';
     } else if (formData.startDate && new Date(formData.endDate) <= new Date(formData.startDate)) {
       errs.endDate = 'End date must be strictly after Start date';
-    } else if (expectedEndYear !== null && !errs.label && formData.endDate !== `${expectedEndYear}-03-31`) {
-      errs.endDate = `End date must be 31st March (${expectedEndYear}-03-31)`;
     }
 
     if (formData.startDate && formData.endDate && !errs.startDate && !errs.endDate) {
@@ -165,7 +161,7 @@ export default function FinancialYearModal({ isOpen, onClose, onSave, editingFy 
           onChange={(e) => handleLabelChange(e.target.value)}
           required
           error={errors.label}
-          helperText="Format: YYYY-YYYY (1 April to 31 March)"
+          helperText="Format: YYYY-YYYY"
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -177,7 +173,7 @@ export default function FinancialYearModal({ isOpen, onClose, onSave, editingFy 
             onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
             required
             error={errors.startDate}
-            helperText="Standard FY begins 1st April"
+            helperText="Cycle start date"
           />
 
           <Input
@@ -188,7 +184,7 @@ export default function FinancialYearModal({ isOpen, onClose, onSave, editingFy 
             onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
             required
             error={errors.endDate}
-            helperText="Standard FY concludes 31st March"
+            helperText="Cycle end date"
           />
         </div>
 
