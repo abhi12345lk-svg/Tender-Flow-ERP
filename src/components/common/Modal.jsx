@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, X } from 'lucide-react';
 
 const CONTENT_WIDTHS = {
@@ -40,7 +41,7 @@ export default function Modal({
 
   const widthClass = CONTENT_WIDTHS[size] || CONTENT_WIDTHS.md;
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex flex-col bg-canvas text-ink"
       role="dialog"
@@ -94,6 +95,7 @@ export default function Modal({
           </div>
         </footer>
       )}
-    </div>
+    </div>,
+    document.body
   );
 }
