@@ -18,14 +18,20 @@ export class FinancialYearRepository extends BaseRepository {
   }
 
   /**
-   * Mark a specific FY as the active operating year and unset others
+   * Mark a specific FY as the active operating year and enforce single Active rule
    */
   async setActive(id) {
     const all = await this.getAll();
     for (const fy of all) {
-      const isTarget = fy.id === id || fy._id === id;
-      if (fy.isCurrent !== isTarget) {
-        await this.update(fy.id, { isCurrent: isTarget });
+      const fyId = fy.id || fy._id;
+      const isTarget = fyId === id;
+      if (isTarget) {
+        await this.update(fyId, { isCurrent: true, status: 'Active' });
+      } else if (fy.isCurrent || fy.status === 'Active') {
+        await this.update(fyId, {
+          isCurrent: false,
+          status: fy.status === 'Active' ? 'Closed' : fy.status,
+        });
       }
     }
     return await this.getById(id);

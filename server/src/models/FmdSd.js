@@ -66,9 +66,44 @@ const fmdSdSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    issueDate: {
+      type: Date,
+      default: null,
+    },
     validityDate: {
       type: Date,
       default: null,
+    },
+    releaseOrderNumber: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    releaseApprovalDate: {
+      type: Date,
+      default: null,
+    },
+    releaseApprovingAuthority: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    dlpClearanceStatus: {
+      type: Boolean,
+      default: false,
+    },
+    finalBillPassed: {
+      type: Boolean,
+      default: false,
+    },
+    noDuesCertificate: {
+      type: Boolean,
+      default: false,
+    },
+    releaseRemarks: {
+      type: String,
+      trim: true,
+      default: '',
     },
     language: {
       type: String,

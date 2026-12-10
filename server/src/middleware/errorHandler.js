@@ -47,6 +47,16 @@ export const errorHandler = (err, req, res, next) => {
     errorType = 'TokenExpired';
   }
 
+  // Handle Multer upload validation / size errors
+  if (err.name === 'MulterError') {
+    statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    errorType = err.code || 'FileUploadError';
+    message =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? 'Uploaded file exceeds the maximum 15 MB limit.'
+        : err.message || 'Multipart file upload error';
+  }
+
   // Log error in development/test
   if (config.env !== 'test') {
     console.error(`[Error] ${req.method} ${req.originalUrl} - ${statusCode}: ${message}`);

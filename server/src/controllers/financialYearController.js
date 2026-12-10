@@ -1,5 +1,6 @@
 import { FinancialYear } from '../models/FinancialYear.js';
 import { WorkOrder } from '../models/WorkOrder.js';
+import { Billing } from '../models/Billing.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
 
 export const getFinancialYears = async (req, res, next) => {
@@ -49,12 +50,22 @@ export const getFinancialYearById = async (req, res, next) => {
 
 export const createFinancialYear = async (req, res, next) => {
   try {
-    // If setting as current, unset previous current
-    if (req.body.isCurrent) {
+    const payload = { ...req.body };
+    const activating = Boolean(payload.isCurrent) || payload.status === 'Active';
+
+    if (activating) {
+      payload.isCurrent = true;
+      payload.status = 'Active';
+      await FinancialYear.updateMany(
+        { status: 'Active' },
+        { status: 'Closed', isCurrent: false }
+      );
       await FinancialYear.updateMany({}, { isCurrent: false });
+    } else if (payload.status && payload.status !== 'Active') {
+      payload.isCurrent = false;
     }
 
-    const fy = await FinancialYear.create(req.body);
+    const fy = await FinancialYear.create(payload);
     return successResponse(res, fy, 'Financial Year created successfully', 201);
   } catch (err) {
     next(err);
@@ -63,17 +74,37 @@ export const createFinancialYear = async (req, res, next) => {
 
 export const updateFinancialYear = async (req, res, next) => {
   try {
-    if (req.body.isCurrent) {
-      await FinancialYear.updateMany({ _id: { $ne: req.params.id } }, { isCurrent: false });
+    const existingFy = await FinancialYear.findById(req.params.id);
+    if (!existingFy) {
+      return errorResponse(res, 'Financial Year record not found', 404, 'NotFound');
     }
 
-    const fy = await FinancialYear.findByIdAndUpdate(req.params.id, req.body, {
+    const payload = { ...req.body };
+    const activating = Boolean(payload.isCurrent) || payload.status === 'Active';
+
+    if (activating) {
+      payload.isCurrent = true;
+      payload.status = 'Active';
+      await FinancialYear.updateMany(
+        { _id: { $ne: req.params.id }, status: 'Active' },
+        { status: 'Closed', isCurrent: false }
+      );
+      await FinancialYear.updateMany({ _id: { $ne: req.params.id } }, { isCurrent: false });
+    } else if (payload.status && payload.status !== 'Active') {
+      payload.isCurrent = false;
+    }
+
+    const fy = await FinancialYear.findByIdAndUpdate(req.params.id, payload, {
       new: true,
       runValidators: true,
     });
 
-    if (!fy) {
-      return errorResponse(res, 'Financial Year record not found', 404, 'NotFound');
+    // Cascade label rename cleanly to linked Work Orders & Billing records
+    if (payload.label && payload.label !== existingFy.label) {
+      await Promise.all([
+        WorkOrder.updateMany({ financialYear: existingFy.label }, { financialYear: payload.label }),
+        Billing.updateMany({ financialYear: existingFy.label }, { financialYear: payload.label }),
+      ]);
     }
 
     return successResponse(res, fy, 'Financial Year updated successfully');
@@ -89,7 +120,7 @@ export const deleteFinancialYear = async (req, res, next) => {
       return errorResponse(res, 'Financial Year record not found', 404, 'NotFound');
     }
 
-    if (fy.isCurrent) {
+    if (fy.isCurrent || fy.status === 'Active') {
       return errorResponse(res, 'Cannot delete the currently active Financial Year', 400, 'ActiveFYCannotBeDeleted');
     }
 
@@ -118,7 +149,11 @@ export const setActiveFinancialYear = async (req, res, next) => {
       return errorResponse(res, 'Financial Year not found', 404, 'NotFound');
     }
 
-    await FinancialYear.updateMany({}, { isCurrent: false });
+    await FinancialYear.updateMany(
+      { _id: { $ne: fy._id }, status: 'Active' },
+      { status: 'Closed', isCurrent: false }
+    );
+    await FinancialYear.updateMany({ _id: { $ne: fy._id } }, { isCurrent: false });
     fy.isCurrent = true;
     fy.status = 'Active';
     await fy.save();

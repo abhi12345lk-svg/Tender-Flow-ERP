@@ -157,7 +157,7 @@ export default function FmdSdPrintModal({ isOpen, onClose, fmdItem }) {
             <h4 className="font-bold uppercase text-slate-800">
               {isHindi ? 'वित्तीय प्रतिभूति एवं FMD विवरण' : 'Financial Security & FMD Instrument Details'}
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2">
               <div className="p-2 bg-slate-50 rounded">
                 <span className="text-slate-500 block text-[11px]">SD Amount</span>
                 <span className="font-bold text-slate-900">{formatCurrency(fmdItem.sdAmount)}</span>
@@ -171,6 +171,12 @@ export default function FmdSdPrintModal({ isOpen, onClose, fmdItem }) {
                   {isHindi ? 'प्रतिभूति प्रकार' : 'Instrument Type'}
                 </span>
                 <span className="font-bold text-slate-900">{fmdItem.instrumentType || 'Bank Guarantee / FDR'}</span>
+              </div>
+              <div className="p-2 bg-slate-50 rounded">
+                <span className="text-slate-500 block text-[11px]">
+                  {isHindi ? 'जारी तिथि' : 'Issue Date'}
+                </span>
+                <span className="font-bold text-slate-900">{formatDate(fmdItem.issueDate)}</span>
               </div>
               <div className="p-2 bg-slate-50 rounded">
                 <span className="text-slate-500 block text-[11px]">

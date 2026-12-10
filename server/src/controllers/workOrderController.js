@@ -2,6 +2,7 @@ import { WorkOrder } from '../models/WorkOrder.js';
 import { Billing } from '../models/Billing.js';
 import { Agreement } from '../models/Agreement.js';
 import { FmdSd } from '../models/FmdSd.js';
+import { Subdivision } from '../models/Subdivision.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
 
 export const getWorkOrders = async (req, res, next) => {
@@ -119,7 +120,23 @@ export const createWorkOrder = async (req, res, next) => {
       );
     }
 
-    const wo = await WorkOrder.create(req.body);
+    const payload = { ...req.body };
+    if (payload.subdivision) {
+      const subDoc = await Subdivision.findById(payload.subdivision);
+      if (subDoc) {
+        payload.subdivisionName = subDoc.name;
+      }
+    }
+
+    // Preserve immutable baseline values on creation
+    if (payload.originalSanctionedAmount === undefined || payload.originalSanctionedAmount === null) {
+      payload.originalSanctionedAmount = Number(payload.workOrderAmount) || 0;
+    }
+    if (!payload.originalStipulatedCompletionDate && payload.stipulatedDateOfCompletion) {
+      payload.originalStipulatedCompletionDate = payload.stipulatedDateOfCompletion;
+    }
+
+    const wo = await WorkOrder.create(payload);
     return successResponse(res, wo, 'Work Order created successfully', 201);
   } catch (err) {
     next(err);
@@ -128,12 +145,17 @@ export const createWorkOrder = async (req, res, next) => {
 
 export const updateWorkOrder = async (req, res, next) => {
   try {
+    const existingWo = await WorkOrder.findById(req.params.id);
+    if (!existingWo) {
+      return errorResponse(res, 'Work Order record not found', 404, 'NotFound');
+    }
+
     if (req.body.workOrderNumber) {
-      const existing = await WorkOrder.findOne({
+      const duplicate = await WorkOrder.findOne({
         workOrderNumber: req.body.workOrderNumber,
         _id: { $ne: req.params.id },
       });
-      if (existing) {
+      if (duplicate) {
         return errorResponse(
           res,
           `Work Order Number "${req.body.workOrderNumber}" is already in use by another record.`,
@@ -143,14 +165,38 @@ export const updateWorkOrder = async (req, res, next) => {
       }
     }
 
-    const wo = await WorkOrder.findByIdAndUpdate(req.params.id, req.body, {
+    const payload = { ...req.body };
+    if (payload.subdivision) {
+      const subDoc = await Subdivision.findById(payload.subdivision);
+      if (subDoc) {
+        payload.subdivisionName = subDoc.name;
+      }
+    }
+
+    // Never silently overwrite preserved historical contractual baselines
+    payload.originalSanctionedAmount =
+      existingWo.originalSanctionedAmount !== null && existingWo.originalSanctionedAmount !== undefined
+        ? existingWo.originalSanctionedAmount
+        : existingWo.workOrderAmount;
+    payload.originalStipulatedCompletionDate =
+      existingWo.originalStipulatedCompletionDate || existingWo.stipulatedDateOfCompletion || null;
+
+    const wo = await WorkOrder.findByIdAndUpdate(req.params.id, payload, {
       new: true,
       runValidators: true,
     }).populate('subdivision', 'name code');
 
-    if (!wo) {
-      return errorResponse(res, 'Work Order record not found', 404, 'NotFound');
-    }
+    // Propagate parent reference updates cleanly to child modules
+    const childSyncPatch = {
+      workOrderNumber: wo.workOrderNumber,
+      tenderNumber: wo.tenderNumber,
+      contractorName: wo.contractorName,
+    };
+    await Promise.all([
+      Agreement.updateMany({ workOrder: wo._id }, childSyncPatch),
+      Billing.updateMany({ workOrder: wo._id }, { ...childSyncPatch, financialYear: wo.financialYear }),
+      FmdSd.updateMany({ workOrder: wo._id }, childSyncPatch),
+    ]);
 
     return successResponse(res, wo, 'Work Order updated successfully');
   } catch (err) {
@@ -165,25 +211,18 @@ export const deleteWorkOrder = async (req, res, next) => {
       return errorResponse(res, 'Work Order record not found', 404, 'NotFound');
     }
 
-    // Check if associated billing records exist
-    const associatedBills = await Billing.countDocuments({ workOrder: wo._id });
-    if (associatedBills > 0) {
-      return errorResponse(
-        res,
-        `Cannot delete: ${associatedBills} Billing record(s) are bound to this Work Order.`,
-        400,
-        'HasAssociatedBilling'
-      );
-    }
+    const [associatedBills, associatedAgr, associatedFmd] = await Promise.all([
+      Billing.countDocuments({ workOrder: wo._id }),
+      Agreement.countDocuments({ workOrder: wo._id }),
+      FmdSd.countDocuments({ workOrder: wo._id }),
+    ]);
 
-    // Check if associated agreement exists
-    const associatedAgr = await Agreement.countDocuments({ workOrder: wo._id });
-    if (associatedAgr > 0) {
+    if (associatedBills > 0 || associatedAgr > 0 || associatedFmd > 0) {
       return errorResponse(
         res,
-        `Cannot delete: A legal Agreement is bound to this Work Order.`,
+        `Cannot delete: ${associatedAgr} Agreement(s), ${associatedBills} Bill(s), and ${associatedFmd} FMD/SD record(s) depend on this Work Order.`,
         400,
-        'HasAssociatedAgreement'
+        'HasAssociatedRecords'
       );
     }
 

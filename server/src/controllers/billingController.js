@@ -1,12 +1,17 @@
 import { Billing } from '../models/Billing.js';
 import { WorkOrder } from '../models/WorkOrder.js';
+import { Subdivision } from '../models/Subdivision.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
+import { calculateServerBillingBreakdown } from '../utils/billingCalculator.js';
+
+const BILL_APPROVAL_ROLES = ['Admin', 'Executive Engineer', 'Divisional Accountant'];
 
 export const getBillingList = async (req, res, next) => {
   try {
     const {
       search,
       status,
+      billType,
       subdivision,
       financialYear,
       page = 1,
@@ -27,6 +32,9 @@ export const getBillingList = async (req, res, next) => {
 
     if (status && status !== 'ALL') {
       query.status = status;
+    }
+    if (billType && billType !== 'ALL') {
+      query.billType = billType;
     }
     if (subdivision && subdivision !== 'ALL') {
       query.subdivision = subdivision;
@@ -92,6 +100,15 @@ export const getBillingById = async (req, res, next) => {
 
 export const createBilling = async (req, res, next) => {
   try {
+    if (req.body.status === 'Passed' && !BILL_APPROVAL_ROLES.includes(req.user?.role)) {
+      return errorResponse(
+        res,
+        'Insufficient permissions to pass bills for payment.',
+        403,
+        'Forbidden'
+      );
+    }
+
     const existing = await Billing.findOne({ invoiceNumber: req.body.invoiceNumber });
     if (existing) {
       return errorResponse(
@@ -108,36 +125,39 @@ export const createBilling = async (req, res, next) => {
       return errorResponse(res, 'Specified Work Order does not exist.', 400, 'InvalidWorkOrder');
     }
 
-    // Compute or verify GST and Net calculations
-    const baseAmt = Number(req.body.amount) || 0;
-    const gstRate = req.body.gstRate !== undefined ? Number(req.body.gstRate) : 18;
-    const gstAmount = (baseAmt * gstRate) / 100;
-    const totalAmount = baseAmt + gstAmount;
+    const effectiveCompletion = req.body.completionDate ?? req.body.dateOfCompletion ?? null;
+    const effectiveHandover = req.body.handoverDate ?? req.body.dateOfHandover ?? null;
+    if (effectiveCompletion && effectiveHandover && new Date(effectiveHandover) < new Date(effectiveCompletion)) {
+      return errorResponse(res, 'Handover date cannot be earlier than Completion date.', 400, 'ValidationError');
+    }
 
-    const deductions = req.body.deductions || {};
-    const totalDeductions =
-      (Number(deductions.sdAmount) || 0) +
-      (Number(deductions.tdsAmount) || 0) +
-      (Number(deductions.labourCess) || 0) +
-      (Number(deductions.royalty) || 0) +
-      (Number(deductions.penalty) || 0);
+    let resolvedSubId = req.body.subdivision !== undefined ? req.body.subdivision : wo.subdivision;
+    let resolvedSubName = req.body.subdivisionName || wo.subdivisionName || '';
+    if (resolvedSubId) {
+      const subDoc = await Subdivision.findById(resolvedSubId);
+      if (subDoc) resolvedSubName = subDoc.name;
+    }
 
-    const netPayable = Math.max(0, totalAmount - totalDeductions);
+    // Authoritatively calculate GST, statutory deductions, and Net Payable server-side
+    const computed = calculateServerBillingBreakdown(
+      req.body.amount,
+      req.body.gstRate,
+      req.body.deductions || {}
+    );
 
     const payload = {
       ...req.body,
-      workOrderNumber: req.body.workOrderNumber || wo.workOrderNumber,
+      workOrderNumber: wo.workOrderNumber,
       tenderNumber: req.body.tenderNumber || wo.tenderNumber,
       contractorName: req.body.contractorName || wo.contractorName,
-      subdivision: req.body.subdivision || wo.subdivision,
-      subdivisionName: req.body.subdivisionName || wo.subdivisionName,
+      subdivision: resolvedSubId,
+      subdivisionName: resolvedSubName,
       financialYear: req.body.financialYear || wo.financialYear,
-      amount: baseAmt,
-      gstRate,
-      gstAmount,
-      totalAmount,
-      totalDeductions,
-      netPayable,
+      completionDate: effectiveCompletion,
+      dateOfCompletion: effectiveCompletion,
+      handoverDate: effectiveHandover,
+      dateOfHandover: effectiveHandover,
+      ...computed,
     };
 
     const bill = await Billing.create(payload);
@@ -149,6 +169,20 @@ export const createBilling = async (req, res, next) => {
 
 export const updateBilling = async (req, res, next) => {
   try {
+    if (req.body.status === 'Passed' && !BILL_APPROVAL_ROLES.includes(req.user?.role)) {
+      return errorResponse(
+        res,
+        'Insufficient permissions to pass bills for payment.',
+        403,
+        'Forbidden'
+      );
+    }
+
+    const current = await Billing.findById(req.params.id);
+    if (!current) {
+      return errorResponse(res, 'Billing record not found', 404, 'NotFound');
+    }
+
     if (req.body.invoiceNumber) {
       const existing = await Billing.findOne({
         invoiceNumber: req.body.invoiceNumber,
@@ -164,39 +198,59 @@ export const updateBilling = async (req, res, next) => {
       }
     }
 
-    // Recompute financials if amounts changed
     let payload = { ...req.body };
-    if (req.body.amount !== undefined || req.body.gstRate !== undefined || req.body.deductions) {
-      const current = await Billing.findById(req.params.id);
-      if (!current) {
-        return errorResponse(res, 'Billing record not found', 404, 'NotFound');
+
+    if (payload.workOrder) {
+      const wo = await WorkOrder.findById(payload.workOrder);
+      if (!wo) {
+        return errorResponse(res, 'Specified Work Order does not exist.', 400, 'InvalidWorkOrder');
       }
-
-      const baseAmt = req.body.amount !== undefined ? Number(req.body.amount) : current.amount;
-      const gstRate = req.body.gstRate !== undefined ? Number(req.body.gstRate) : current.gstRate;
-      const gstAmount = (baseAmt * gstRate) / 100;
-      const totalAmount = baseAmt + gstAmount;
-
-      const deductions = req.body.deductions || current.deductions || {};
-      const totalDeductions =
-        (Number(deductions.sdAmount) || 0) +
-        (Number(deductions.tdsAmount) || 0) +
-        (Number(deductions.labourCess) || 0) +
-        (Number(deductions.royalty) || 0) +
-        (Number(deductions.penalty) || 0);
-
-      const netPayable = Math.max(0, totalAmount - totalDeductions);
-
-      payload = {
-        ...payload,
-        amount: baseAmt,
-        gstRate,
-        gstAmount,
-        totalAmount,
-        totalDeductions,
-        netPayable,
-      };
+      payload.workOrderNumber = wo.workOrderNumber;
+      payload.tenderNumber = payload.tenderNumber || wo.tenderNumber;
+      payload.contractorName = payload.contractorName || wo.contractorName;
+      if (!payload.financialYear) payload.financialYear = wo.financialYear;
     }
+
+    if (payload.subdivision) {
+      const subDoc = await Subdivision.findById(payload.subdivision);
+      if (subDoc) payload.subdivisionName = subDoc.name;
+    }
+
+    const effectiveCompletion =
+      payload.completionDate !== undefined
+        ? payload.completionDate
+        : payload.dateOfCompletion !== undefined
+        ? payload.dateOfCompletion
+        : current.completionDate;
+    const effectiveHandover =
+      payload.handoverDate !== undefined
+        ? payload.handoverDate
+        : payload.dateOfHandover !== undefined
+        ? payload.dateOfHandover
+        : current.handoverDate;
+
+    if (effectiveCompletion && effectiveHandover && new Date(effectiveHandover) < new Date(effectiveCompletion)) {
+      return errorResponse(res, 'Handover date cannot be earlier than Completion date.', 400, 'ValidationError');
+    }
+
+    payload.completionDate = effectiveCompletion;
+    payload.dateOfCompletion = effectiveCompletion;
+    payload.handoverDate = effectiveHandover;
+    payload.dateOfHandover = effectiveHandover;
+
+    // Always recalculate financial totals from trusted base + rate + deductions
+    const mergedAmount = req.body.amount !== undefined ? req.body.amount : current.amount;
+    const mergedGstRate = req.body.gstRate !== undefined ? req.body.gstRate : current.gstRate;
+    const mergedDeductions = {
+      ...(current.deductions?.toObject ? current.deductions.toObject() : current.deductions || {}),
+      ...(req.body.deductions || {}),
+    };
+
+    const computed = calculateServerBillingBreakdown(mergedAmount, mergedGstRate, mergedDeductions);
+    payload = {
+      ...payload,
+      ...computed,
+    };
 
     const bill = await Billing.findByIdAndUpdate(req.params.id, payload, {
       new: true,
@@ -204,10 +258,6 @@ export const updateBilling = async (req, res, next) => {
     })
       .populate('workOrder', 'workOrderNumber tenderNumber')
       .populate('subdivision', 'name code');
-
-    if (!bill) {
-      return errorResponse(res, 'Billing record not found', 404, 'NotFound');
-    }
 
     return successResponse(res, bill, 'Billing voucher updated successfully');
   } catch (err) {

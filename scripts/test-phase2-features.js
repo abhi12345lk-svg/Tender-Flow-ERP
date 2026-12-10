@@ -179,7 +179,7 @@ const sampleFmdList = [
   { id: 'fmd-3', validityDate: '2027-05-01', fmdStatus: 'Verified & Retained' }, // Active
   { id: 'fmd-4', validityDate: '2026-10-01', fmdStatus: 'Released' },           // Released (ignored)
 ];
-const summary = summarizeFmdExpiries(sampleFmdList, 30);
+const summary = summarizeFmdExpiries(sampleFmdList, 30, testToday);
 assert(summary.expiredCount >= 1, `Summarizer identifies expired instruments (found ${summary.expiredCount})`);
 assert(summary.expiringSoonCount >= 1, `Summarizer identifies expiring-soon instruments (found ${summary.expiringSoonCount})`);
 assert(summary.activeCount >= 1, `Summarizer identifies active instruments (found ${summary.activeCount})`);

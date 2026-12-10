@@ -6,9 +6,31 @@ import { successResponse, errorResponse } from '../utils/apiResponse.js';
 import { getUploadsPath, deleteStoredFile } from '../services/fileStorageService.js';
 import { generateFmdSdWordDocument } from '../services/documentTemplateService.js';
 
+const CUSTODY_SETTLEMENT_ROLES = ['Admin', 'Executive Engineer', 'Divisional Accountant'];
+
+const validateServerSdReleaseGate = (record) => {
+  if (record.fmdStatus !== 'Released') {
+    return { allowed: true, missing: [] };
+  }
+  const missing = [];
+  if (!record.releaseOrderNumber || !String(record.releaseOrderNumber).trim()) {
+    missing.push('releaseOrderNumber');
+  }
+  if (!record.releaseApprovalDate) {
+    missing.push('releaseApprovalDate');
+  }
+  if (!record.releaseApprovingAuthority || !String(record.releaseApprovingAuthority).trim()) {
+    missing.push('releaseApprovingAuthority');
+  }
+  if (record.dlpClearanceStatus !== true && record.dlpClearanceStatus !== 'true') {
+    missing.push('dlpClearanceStatus');
+  }
+  return { allowed: missing.length === 0, missing };
+};
+
 export const getFmdSdList = async (req, res, next) => {
   try {
-    const { search, fmdStatus, page = 1, limit = 20, sort = '-createdAt' } = req.query;
+    const { search, fmdStatus, instrumentType, page = 1, limit = 20, sort = '-createdAt' } = req.query;
 
     const query = {};
     if (search) {
@@ -17,10 +39,14 @@ export const getFmdSdList = async (req, res, next) => {
         { tenderTitle: { $regex: search, $options: 'i' } },
         { contractorName: { $regex: search, $options: 'i' } },
         { workOrderNumber: { $regex: search, $options: 'i' } },
+        { instrumentReference: { $regex: search, $options: 'i' } },
       ];
     }
     if (fmdStatus && fmdStatus !== 'ALL') {
       query.fmdStatus = fmdStatus;
+    }
+    if (instrumentType && instrumentType !== 'ALL') {
+      query.instrumentType = instrumentType;
     }
 
     const skip = (parseInt(page, 10) - 1) * parseInt(limit, 10);
@@ -56,6 +82,28 @@ export const getFmdSdById = async (req, res, next) => {
 
 export const createFmdSd = async (req, res, next) => {
   try {
+    if (
+      (req.body.fmdStatus === 'Released' || req.body.fmdStatus === 'Forfeited') &&
+      !CUSTODY_SETTLEMENT_ROLES.includes(req.user?.role)
+    ) {
+      return errorResponse(
+        res,
+        'Insufficient permissions to release or forfeit security deposits.',
+        403,
+        'Forbidden'
+      );
+    }
+
+    const gate = validateServerSdReleaseGate(req.body);
+    if (!gate.allowed) {
+      return errorResponse(
+        res,
+        `SD release clearance gate blocked: missing required fields (${gate.missing.join(', ')}).`,
+        400,
+        'ClearanceGateBlocked'
+      );
+    }
+
     let payload = { ...req.body };
     if (req.body.workOrder) {
       const wo = await WorkOrder.findById(req.body.workOrder);
@@ -75,14 +123,54 @@ export const createFmdSd = async (req, res, next) => {
 
 export const updateFmdSd = async (req, res, next) => {
   try {
-    const fmd = await FmdSd.findByIdAndUpdate(req.params.id, req.body, {
+    const current = await FmdSd.findById(req.params.id);
+    if (!current) {
+      return errorResponse(res, 'FMD / SD record not found', 404, 'NotFound');
+    }
+
+    if (
+      (req.body.fmdStatus === 'Released' || req.body.fmdStatus === 'Forfeited') &&
+      !CUSTODY_SETTLEMENT_ROLES.includes(req.user?.role)
+    ) {
+      return errorResponse(
+        res,
+        'Insufficient permissions to release or forfeit security deposits.',
+        403,
+        'Forbidden'
+      );
+    }
+
+    const merged = {
+      ...current.toObject(),
+      ...req.body,
+    };
+
+    if (merged.issueDate && merged.validityDate && new Date(merged.validityDate) <= new Date(merged.issueDate)) {
+      return errorResponse(res, 'Expiry / validity date must be after issue date.', 400, 'ValidationError');
+    }
+
+    const gate = validateServerSdReleaseGate(merged);
+    if (!gate.allowed) {
+      return errorResponse(
+        res,
+        `SD release clearance gate blocked: missing required fields (${gate.missing.join(', ')}).`,
+        400,
+        'ClearanceGateBlocked'
+      );
+    }
+
+    const payload = { ...req.body };
+    if (payload.workOrder) {
+      const wo = await WorkOrder.findById(payload.workOrder);
+      if (wo) {
+        payload.workOrderNumber = wo.workOrderNumber;
+      }
+    }
+
+    const fmd = await FmdSd.findByIdAndUpdate(req.params.id, payload, {
       new: true,
       runValidators: true,
     }).populate('workOrder', 'workOrderNumber tenderNumber');
-
-    if (!fmd) {
-      return errorResponse(res, 'FMD / SD record not found', 404, 'NotFound');
-    }
 
     return successResponse(res, fmd, 'FMD / SD record updated successfully');
   } catch (err) {
@@ -173,12 +261,14 @@ export const downloadDocument = async (req, res, next) => {
       return errorResponse(res, 'File was a sample record and has no physical storage file.', 404, 'FileNotFound');
     }
 
-    const filePath = getUploadsPath(doc.storageUrl);
+    const safeStorageName = path.basename(doc.storageUrl);
+    const filePath = getUploadsPath(safeStorageName);
     if (!fs.existsSync(filePath)) {
       return errorResponse(res, 'Physical file not found on server storage.', 404, 'FileNotFound');
     }
 
-    return res.download(filePath, doc.name);
+    const safeDownloadName = String(doc.name || safeStorageName).replace(/[\r\n"]/g, '_');
+    return res.download(filePath, safeDownloadName);
   } catch (err) {
     next(err);
   }
@@ -200,13 +290,15 @@ export const viewDocument = async (req, res, next) => {
       return errorResponse(res, 'Document physical file not found', 404, 'NotFound');
     }
 
-    const filePath = getUploadsPath(doc.storageUrl);
+    const safeStorageName = path.basename(doc.storageUrl);
+    const filePath = getUploadsPath(safeStorageName);
     if (!fs.existsSync(filePath)) {
       return errorResponse(res, 'Physical file missing from storage directory', 404, 'FileNotFound');
     }
 
+    const safeInlineName = String(doc.name || safeStorageName).replace(/[\r\n"]/g, '_');
     res.setHeader('Content-Type', doc.type || 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${doc.name}"`);
+    res.setHeader('Content-Disposition', `inline; filename="${safeInlineName}"`);
     return fs.createReadStream(filePath).pipe(res);
   } catch (err) {
     next(err);

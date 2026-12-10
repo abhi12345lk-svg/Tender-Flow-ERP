@@ -3,8 +3,11 @@ import Modal from '../../components/common/Modal';
 import Input from '../../components/common/Input';
 import Select from '../../components/common/Select';
 import Button from '../../components/common/Button';
+import { useApp } from '../../context/AppContext';
 
 export default function SubdivisionModal({ isOpen, onClose, onSave, editingSubdivision }) {
+  const { subdivisions = [] } = useApp();
+
   const [formData, setFormData] = useState({
     name: '',
     code: '',
@@ -27,7 +30,7 @@ export default function SubdivisionModal({ isOpen, onClose, onSave, editingSubdi
     } else {
       setFormData({
         name: '',
-        code: `SD-${Math.floor(10 + Math.random() * 90)}`,
+        code: '',
         inCharge: '',
         location: '',
         status: 'Active',
@@ -38,9 +41,36 @@ export default function SubdivisionModal({ isOpen, onClose, onSave, editingSubdi
 
   const validate = () => {
     const errs = {};
-    if (!formData.name.trim()) {
+    const name = formData.name.trim();
+    const code = formData.code.trim();
+    const editingId = editingSubdivision?.id || editingSubdivision?._id;
+
+    if (!name) {
       errs.name = 'Business Unit / Subdivision Name is required';
+    } else {
+      const dupName = subdivisions.find(
+        (s) =>
+          String(s.name || '').trim().toLowerCase() === name.toLowerCase() &&
+          (s.id || s._id) !== editingId
+      );
+      if (dupName) {
+        errs.name = `Business Unit "${name}" already exists`;
+      }
     }
+
+    if (!code) {
+      errs.code = 'Unique Unit Code is required (e.g. UNIT-01)';
+    } else {
+      const dupCode = subdivisions.find(
+        (s) =>
+          String(s.code || '').trim().toLowerCase() === code.toLowerCase() &&
+          (s.id || s._id) !== editingId
+      );
+      if (dupCode) {
+        errs.code = `Unit Code "${code}" is already assigned to "${dupCode.name}"`;
+      }
+    }
+
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -48,7 +78,13 @@ export default function SubdivisionModal({ isOpen, onClose, onSave, editingSubdi
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!validate()) return;
-    onSave(formData);
+    onSave({
+      ...formData,
+      name: formData.name.trim(),
+      code: formData.code.trim(),
+      inCharge: formData.inCharge.trim(),
+      location: formData.location.trim(),
+    });
     onClose();
   };
 
@@ -89,6 +125,8 @@ export default function SubdivisionModal({ isOpen, onClose, onSave, editingSubdi
             placeholder="e.g. UNIT-01"
             value={formData.code}
             onChange={(e) => setFormData({ ...formData, code: e.target.value })}
+            required
+            error={errors.code}
             helperText="Unique internal reference code"
           />
 

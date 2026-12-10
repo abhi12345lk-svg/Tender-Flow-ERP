@@ -36,7 +36,7 @@ const storage = multer.diskStorage({
   },
 });
 
-// Allowed MIME types
+// Allowed MIME types and extensions
 const ALLOWED_MIME_TYPES = [
   'application/pdf',
   'application/msword',
@@ -45,17 +45,19 @@ const ALLOWED_MIME_TYPES = [
   'image/png',
   'image/webp',
 ];
+const ALLOWED_EXTENSIONS = ['.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png', '.webp'];
 
 const fileFilter = (req, file, cb) => {
-  if (ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  if (ALLOWED_MIME_TYPES.includes(file.mimetype) && (!ext || ALLOWED_EXTENSIONS.includes(ext))) {
     cb(null, true);
   } else {
-    cb(
-      new Error(
-        `File type "${file.mimetype}" is not permitted. Only PDF, DOC, DOCX, PNG, and JPEG documents are allowed.`
-      ),
-      false
+    const err = new Error(
+      `File type "${file.mimetype}" (${ext || 'no ext'}) is not permitted. Only PDF, DOC, DOCX, PNG, and JPEG documents are allowed.`
     );
+    err.statusCode = 400;
+    err.name = 'InvalidFileType';
+    cb(err, false);
   }
 };
 

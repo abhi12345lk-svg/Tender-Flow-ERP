@@ -97,13 +97,26 @@ export default function AuditTrailModal({ isOpen, onClose }) {
               className="px-2.5 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface focus:outline-none focus:border-cobalt-700 cursor-pointer"
             >
               <option value="all">All Modules ({logs.length})</option>
+              <option value="financialYears">Financial Years</option>
+              <option value="subdivisions">Subdivisions</option>
               <option value="workOrders">Work Orders</option>
               <option value="agreements">Agreements</option>
               <option value="billing">Billing Records</option>
               <option value="fmdSd">FMD / SD Security</option>
-              <option value="subdivisions">Subdivisions</option>
               <option value="database">Backup &amp; Restore</option>
             </select>
+            {(searchTerm || filterEntity !== 'all') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchTerm('');
+                  setFilterEntity('all');
+                }}
+                className="text-xs font-medium text-cobalt-700 hover:underline px-1.5 whitespace-nowrap"
+              >
+                Reset
+              </button>
+            )}
           </div>
 
           <Button

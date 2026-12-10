@@ -34,7 +34,7 @@ const agreementSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Agreement template type is required'],
       trim: true,
-      default: 'Standard PWD Contract Form F-2 (Lump Sum)',
+      default: 'Form F-2 (Lump Sum Contract)',
     },
     agreementDate: {
       type: Date,

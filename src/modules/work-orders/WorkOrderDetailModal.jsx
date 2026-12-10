@@ -30,7 +30,7 @@ import {
 
 export default function WorkOrderDetailModal({ isOpen, onClose, workOrder, onEdit }) {
   const navigate = useNavigate();
-  const { updateWorkOrder } = useApp();
+  const { updateWorkOrder, auth } = useApp();
   const [activeTab, setActiveTab] = useState('overview');
   const [related, setRelated] = useState(null);
   const [loadingRelated, setLoadingRelated] = useState(false);
@@ -43,7 +43,7 @@ export default function WorkOrderDetailModal({ isOpen, onClose, workOrder, onEdi
     proposedAmount: '',
     proposedCompletionDate: '',
     timeExtensionDays: '',
-    submittedBy: 'Project Manager / Operations Lead',
+    submittedBy: auth?.user?.name || '',
     remarks: '',
   });
   const [amendmentErrors, setAmendmentErrors] = useState({});

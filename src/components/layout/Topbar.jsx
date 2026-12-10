@@ -150,7 +150,7 @@ export default function Topbar({ onToggleSidebar }) {
                 <option value="">No FY set</option>
               ) : (
                 financialYears.map((fy) => (
-                  <option key={fy.id} value={fy.label}>
+                  <option key={fy.id || fy._id} value={fy.label}>
                     {fy.label}{fy.status === 'Active' ? ' (Active)' : ''}
                   </option>
                 ))

@@ -7,6 +7,7 @@ import {
   deleteBilling,
 } from '../controllers/billingController.js';
 import { validate } from '../middleware/validate.js';
+import { requireRole } from '../middleware/auth.js';
 import {
   billingCreateSchema,
   billingUpdateSchema,
@@ -16,9 +17,9 @@ const router = express.Router();
 
 router.get('/', getBillingList);
 router.get('/:id', getBillingById);
-router.post('/', validate(billingCreateSchema), createBilling);
-router.put('/:id', validate(billingUpdateSchema), updateBilling);
-router.patch('/:id', validate(billingUpdateSchema), updateBilling);
-router.delete('/:id', deleteBilling);
+router.post('/', requireRole('Admin', 'Executive Engineer', 'Divisional Accountant', 'Assistant Engineer'), validate(billingCreateSchema), createBilling);
+router.put('/:id', requireRole('Admin', 'Executive Engineer', 'Divisional Accountant', 'Assistant Engineer'), validate(billingUpdateSchema), updateBilling);
+router.patch('/:id', requireRole('Admin', 'Executive Engineer', 'Divisional Accountant', 'Assistant Engineer'), validate(billingUpdateSchema), updateBilling);
+router.delete('/:id', requireRole('Admin', 'Executive Engineer', 'Divisional Accountant'), deleteBilling);
 
 export default router;

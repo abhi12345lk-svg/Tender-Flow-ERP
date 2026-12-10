@@ -429,6 +429,8 @@ class SyncService {
       // Field normalization
       payload.invoiceNumber = payload.invoiceNumber || payload.billNumber;
       payload.invoiceDate = payload.invoiceDate || payload.billDate;
+      payload.completionDate = payload.completionDate || payload.dateOfCompletion || null;
+      payload.handoverDate = payload.handoverDate || payload.dateOfHandover || null;
       payload.amount = Number(payload.amount ?? payload.totalAmount ?? 0);
       payload.totalAmount = Number(payload.totalAmount ?? payload.amount ?? 0);
     } else if (modKey === 'fmdSd') {
@@ -670,6 +672,7 @@ class SyncService {
               title: item.localItem.title ? `${item.localItem.title} (Local Copy)` : undefined,
               _syncStatus: 'pending_upload',
             };
+            delete duplicatedLocal._id;
             await repoRef.create(duplicatedLocal);
 
             const cloudDoc = {

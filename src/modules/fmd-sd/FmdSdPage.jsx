@@ -1,23 +1,25 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
-  ShieldCheck,
   Plus,
   Upload,
   FileText,
   Printer,
   Download,
+  Eye,
   Trash2,
   Languages,
   CheckCircle2,
   FileSpreadsheet,
   Search,
+  RotateCcw,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/apiClient';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
+import Modal from '../../components/common/Modal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import FmdSdModal from './FmdSdModal';
 import FmdSdPrintModal from './FmdSdPrintModal';
@@ -43,11 +45,14 @@ export default function FmdSdPage() {
     isBackendConnected,
   } = useApp();
 
-  const [selectedFmdId, setSelectedFmdId] = useState(fmdList[0]?.id || null);
+  const [selectedFmdId, setSelectedFmdId] = useState(fmdList[0]?.id || fmdList[0]?._id || null);
   const [searchTerm, setSearchTerm] = useState('');
   const [mobileTab, setMobileTab] = useState('list');
   const [warningWindowDays] = useState(DEFAULT_EXPIRY_WARNING_DAYS);
   const [expiryFilter, setExpiryFilter] = useState('all');
+  const [fmdStatusFilter, setFmdStatusFilter] = useState('ALL');
+  const [instrumentTypeFilter, setInstrumentTypeFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState('default');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
@@ -56,6 +61,7 @@ export default function FmdSdPage() {
   const [activePrintItem, setActivePrintItem] = useState(null);
   const [deleteTargetId, setDeleteTargetId] = useState(null);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState(null);
 
   useEffect(() => {
     const targetWoId = location.state?.createForWorkOrderId;
@@ -66,26 +72,66 @@ export default function FmdSdPage() {
     }
   }, [location.state, workOrders.length]);
 
+  useEffect(() => {
+    return () => {
+      if (previewDoc?.blobUrl) {
+        window.URL.revokeObjectURL(previewDoc.blobUrl);
+      }
+    };
+  }, [previewDoc]);
+
   const fileInputRef = useRef(null);
 
-  const selectedItem =
-    fmdList.find((item) => item.id === selectedFmdId || item._id === selectedFmdId) || fmdList[0];
   const expirySummary = summarizeFmdExpiries(fmdList, warningWindowDays);
 
-  const filteredFmdList = fmdList.filter((item) => {
-    const q = searchTerm.toLowerCase();
-    const matchesSearch =
-      !q ||
-      item.tenderNumber?.toLowerCase().includes(q) ||
-      item.tenderTitle?.toLowerCase().includes(q) ||
-      item.contractorName?.toLowerCase().includes(q) ||
-      item.workOrderNumber?.toLowerCase().includes(q);
+  const filteredFmdList = fmdList
+    .filter((item) => {
+      const q = searchTerm.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        item.tenderNumber?.toLowerCase().includes(q) ||
+        item.tenderTitle?.toLowerCase().includes(q) ||
+        item.contractorName?.toLowerCase().includes(q) ||
+        item.workOrderNumber?.toLowerCase().includes(q) ||
+        item.instrumentReference?.toLowerCase().includes(q);
 
-    if (!matchesSearch) return false;
-    if (expiryFilter === 'all') return true;
-    const expiry = calculateInstrumentExpiry(item.validityDate, warningWindowDays);
-    return expiry.status === expiryFilter;
-  });
+      if (!matchesSearch) return false;
+      if (fmdStatusFilter !== 'ALL' && item.fmdStatus !== fmdStatusFilter) return false;
+      if (instrumentTypeFilter !== 'ALL' && item.instrumentType !== instrumentTypeFilter) return false;
+      if (expiryFilter === 'all') return true;
+      const expiry = calculateInstrumentExpiry(item.validityDate, warningWindowDays);
+      return expiry.status === expiryFilter;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'amount-desc') return (Number(b.sdAmount) || 0) - (Number(a.sdAmount) || 0);
+      if (sortBy === 'expiry-asc') {
+        const aDate = a.validityDate || '9999-12-31';
+        const bDate = b.validityDate || '9999-12-31';
+        return aDate.localeCompare(bDate);
+      }
+      if (sortBy === 'tender-asc') return String(a.tenderNumber || '').localeCompare(String(b.tenderNumber || ''));
+      return 0;
+    });
+
+  const selectedItem =
+    filteredFmdList.find((item) => item.id === selectedFmdId || item._id === selectedFmdId) ||
+    filteredFmdList[0] ||
+    null;
+
+  const hasActiveFilters =
+    searchTerm.trim() !== '' ||
+    expiryFilter !== 'all' ||
+    fmdStatusFilter !== 'ALL' ||
+    instrumentTypeFilter !== 'ALL' ||
+    sortBy !== 'default';
+
+  const handleResetFilters = () => {
+    setSearchTerm('');
+    setExpiryFilter('all');
+    setFmdStatusFilter('ALL');
+    setInstrumentTypeFilter('ALL');
+    setSortBy('default');
+  };
 
   const handleFileUpload = (e) => {
     const files = e.target.files;
@@ -167,9 +213,51 @@ export default function FmdSdPage() {
     }
 
     addToast({
-      type: 'info',
-      title: 'Document Preview',
-      message: `Downloaded local session copy of ${doc.name}.`,
+      type: 'warning',
+      title: 'Offline File Unavailable',
+      message: `No embedded file content is stored for "${doc.name}".`,
+    });
+  };
+
+  const handleViewDoc = async (doc) => {
+    if (doc.dataUrl) {
+      try {
+        const res = await fetch(doc.dataUrl);
+        const blob = await res.blob();
+        const blobUrl = window.URL.createObjectURL(blob);
+        setPreviewDoc({ name: doc.name, mimeType: blob.type || doc.mimeType || '', blobUrl });
+      } catch {
+        setPreviewDoc({ name: doc.name, mimeType: doc.mimeType || '', dataUrl: doc.dataUrl });
+      }
+      return;
+    }
+
+    const targetFmdId = selectedItem?._id || selectedItem?.id;
+    const docId = doc._id || doc.id;
+    if (
+      isBackendConnected &&
+      targetFmdId &&
+      docId &&
+      (targetFmdId.length === 24 || targetFmdId.match(/^[0-9a-fA-F]{24}$/))
+    ) {
+      try {
+        const { blobUrl, contentType } = await api.fmdSd.viewDocument(targetFmdId, docId);
+        setPreviewDoc({ name: doc.name, mimeType: contentType || doc.mimeType || '', blobUrl });
+        return;
+      } catch (err) {
+        addToast({
+          type: 'error',
+          title: 'Preview Failed',
+          message: err.message || `Could not load preview for "${doc.name}".`,
+        });
+        return;
+      }
+    }
+
+    addToast({
+      type: 'warning',
+      title: 'Preview Unavailable',
+      message: `No preview source available for "${doc.name}".`,
     });
   };
 
@@ -192,7 +280,7 @@ export default function FmdSdPage() {
   };
 
   const handleExportExcel = () => {
-    if (fmdList.length === 0) {
+    if (filteredFmdList.length === 0) {
       addToast({
         type: 'warning',
         title: 'No Records',
@@ -200,11 +288,11 @@ export default function FmdSdPage() {
       });
       return;
     }
-    exportFmdSdExcel(fmdList);
+    exportFmdSdExcel(filteredFmdList);
     addToast({
       type: 'success',
       title: 'Excel Register Exported',
-      message: `Downloaded FMD / SD register (${fmdList.length} records) as .xlsx.`,
+      message: `Downloaded FMD / SD register (${filteredFmdList.length} records) as .xlsx.`,
     });
   };
 
@@ -314,6 +402,7 @@ export default function FmdSdPage() {
                 { id: 'active', label: `Valid ${expirySummary.activeCount}` },
                 { id: 'expiring_soon', label: `Expiring ${expirySummary.expiringSoonCount}` },
                 { id: 'expired', label: `Expired ${expirySummary.expiredCount}` },
+                { id: 'no_date', label: `No Date ${expirySummary.noDateCount}` },
               ].map((pill) => (
                 <button
                   key={pill.id}
@@ -328,6 +417,59 @@ export default function FmdSdPage() {
                   {pill.label}
                 </button>
               ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <select
+                aria-label="Filter by FMD status"
+                value={fmdStatusFilter}
+                onChange={(e) => setFmdStatusFilter(e.target.value)}
+                className="px-2 py-1 text-[11px] rounded-md border border-hairline-strong bg-surface text-ink-secondary focus:outline-none focus:border-cobalt-700"
+              >
+                <option value="ALL">All Custody Statuses</option>
+                <option value="Verified & Retained">Verified &amp; Retained</option>
+                <option value="Under Scrutiny">Under Scrutiny</option>
+                <option value="Pending Bank Confirmation">Pending Bank Confirmation</option>
+                <option value="Released">Released</option>
+                <option value="Forfeited">Forfeited</option>
+              </select>
+
+              <select
+                aria-label="Filter by instrument type"
+                value={instrumentTypeFilter}
+                onChange={(e) => setInstrumentTypeFilter(e.target.value)}
+                className="px-2 py-1 text-[11px] rounded-md border border-hairline-strong bg-surface text-ink-secondary focus:outline-none focus:border-cobalt-700"
+              >
+                <option value="ALL">All Instrument Types</option>
+                <option value="Bank Guarantee (FDR / BG)">Bank Guarantee (BG)</option>
+                <option value="Fixed Deposit Receipt (FDR)">FDR</option>
+                <option value="Treasury Challan / Deposit">Treasury Challan</option>
+                <option value="National Savings Certificate (NSC)">NSC</option>
+              </select>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <select
+                aria-label="Sort FMD records"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="flex-1 px-2 py-1 text-[11px] rounded-md border border-hairline-strong bg-surface text-ink-secondary focus:outline-none focus:border-cobalt-700"
+              >
+                <option value="default">Default Order</option>
+                <option value="amount-desc">Highest SD Amount</option>
+                <option value="expiry-asc">Earliest Expiry First</option>
+                <option value="tender-asc">Tender# A-Z</option>
+              </select>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-cobalt-700 hover:underline px-1.5"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Reset
+                </button>
+              )}
             </div>
           </div>
 
@@ -452,7 +594,7 @@ export default function FmdSdPage() {
                 <div className="px-5 py-3 sm:border-b border-hairline flex items-center justify-between gap-4">
                   <dt className="text-ink-muted">Contractor</dt>
                   <dd className="font-medium text-ink truncate max-w-[200px]">
-                    {selectedItem.contractorName || 'Registered Vendor'}
+                    {selectedItem.contractorName || 'Unassigned Vendor'}
                   </dd>
                 </div>
                 <div className="px-5 py-3 sm:border-b sm:border-r border-hairline flex items-center justify-between gap-4">
@@ -467,9 +609,13 @@ export default function FmdSdPage() {
                     {formatCurrency(selectedItem.emdAmount)}
                   </dd>
                 </div>
-                <div className="px-5 py-3 sm:border-r border-hairline flex items-center justify-between gap-4">
+                <div className="px-5 py-3 sm:border-b sm:border-r border-hairline flex items-center justify-between gap-4">
                   <dt className="text-ink-muted">Instrument Type</dt>
                   <dd className="font-medium text-ink">{selectedItem.instrumentType || 'Bank Guarantee'}</dd>
+                </div>
+                <div className="px-5 py-3 sm:border-b border-hairline flex items-center justify-between gap-4">
+                  <dt className="text-ink-muted">Issue Date</dt>
+                  <dd className="font-mono font-medium text-ink">{formatDate(selectedItem.issueDate)}</dd>
                 </div>
                 {(() => {
                   const selectedExpiry = calculateInstrumentExpiry(selectedItem.validityDate, warningWindowDays);
@@ -531,7 +677,7 @@ export default function FmdSdPage() {
                     <div>
                       <span className="text-ink-muted block">Authorized Signatory</span>
                       <strong className="text-ink">
-                        {selectedItem.releaseApprovingAuthority || 'Project Director'}
+                        {selectedItem.releaseApprovingAuthority || 'Authorized Signatory'}
                       </strong>
                     </div>
                   </div>
@@ -598,6 +744,14 @@ export default function FmdSdPage() {
                       <div className="flex items-center gap-1 shrink-0 ml-3">
                         <button
                           type="button"
+                          onClick={() => handleViewDoc(doc)}
+                          className="p-1.5 rounded text-ink-muted hover:text-cobalt-700 hover:bg-surface-subtle transition-colors"
+                          title="Preview Document"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => handleDownloadDoc(doc)}
                           className="p-1.5 rounded text-ink-muted hover:text-cobalt-700 hover:bg-surface-subtle transition-colors"
                           title="Download Attachment"
@@ -661,9 +815,48 @@ export default function FmdSdPage() {
         title="FMD & Security Deposit (SD) Custody Register Report"
         subtitle="Commercial Project & Treasury Operations"
         reportType="fmd-sd"
-        data={fmdList}
+        data={filteredFmdList}
         onExportExcel={handleExportExcel}
       />
+
+      <Modal
+        isOpen={Boolean(previewDoc)}
+        onClose={() => setPreviewDoc(null)}
+        title={previewDoc?.name || 'Document Preview'}
+        subtitle="Security instrument attachment preview"
+        size="xl"
+        footer={
+          <Button variant="secondary" onClick={() => setPreviewDoc(null)} className="w-full sm:w-auto">
+            Close Preview
+          </Button>
+        }
+      >
+        {previewDoc && (
+          <div className="min-h-[400px] flex flex-col items-center justify-center bg-surface-subtle rounded-lg border border-hairline overflow-hidden">
+            {previewDoc.mimeType?.startsWith('image/') ||
+            /\.(png|jpe?g|gif|webp)$/i.test(previewDoc.name || '') ? (
+              <img
+                src={previewDoc.blobUrl || previewDoc.dataUrl}
+                alt={previewDoc.name}
+                className="max-h-[70vh] w-auto object-contain p-2"
+              />
+            ) : previewDoc.mimeType?.includes('pdf') || /\.pdf$/i.test(previewDoc.name || '') ? (
+              <iframe
+                src={previewDoc.blobUrl || previewDoc.dataUrl}
+                title={previewDoc.name}
+                className="w-full h-[70vh] border-0 bg-white"
+              />
+            ) : (
+              <div className="p-8 text-center space-y-3">
+                <FileText className="h-10 w-10 text-ink-muted mx-auto" />
+                <p className="text-xs text-ink-secondary">
+                  Inline preview is supported for PDF and image files. Use Download to open this file type locally.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
 
       <ConfirmDialog
         isOpen={Boolean(deleteTargetId)}

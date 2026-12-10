@@ -86,6 +86,33 @@ const workOrderSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    originalSanctionedAmount: {
+      type: Number,
+      min: [0, 'Original sanctioned amount cannot be negative'],
+      default: null,
+    },
+    originalStipulatedCompletionDate: {
+      type: Date,
+      default: null,
+    },
+    amendments: [
+      {
+        id: { type: String, trim: true },
+        amendmentNumber: { type: String, trim: true },
+        referenceNumber: { type: String, trim: true, default: '' },
+        amendmentDate: { type: String, default: '' },
+        reason: { type: String, trim: true, default: '' },
+        proposedAmount: { type: Number, min: 0, default: 0 },
+        amountVariation: { type: Number, default: 0 },
+        proposedCompletionDate: { type: String, default: '' },
+        timeExtensionDays: { type: Number, default: 0 },
+        status: { type: String, trim: true, default: 'Pending Departmental Approval' },
+        approvalStatusText: { type: String, trim: true, default: 'Pending Authorized Signatory Confirmation' },
+        submittedBy: { type: String, trim: true, default: '' },
+        remarks: { type: String, trim: true, default: '' },
+        createdAt: { type: String, default: '' },
+      },
+    ],
   },
   {
     timestamps: true,

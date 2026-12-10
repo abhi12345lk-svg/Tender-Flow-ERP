@@ -24,18 +24,42 @@ const BILL_STATUS_TABS = ['ALL', 'Passed', 'Under Review', 'Submitted', 'Draft']
 
 export default function BillingPage() {
   const location = useLocation();
-  const { billingList, addBilling, updateBilling, deleteBilling, workOrders, subdivisions, addToast } = useApp();
+  const {
+    billingList,
+    addBilling,
+    updateBilling,
+    deleteBilling,
+    workOrders,
+    subdivisions,
+    financialYears,
+    activeFY,
+    addToast,
+  } = useApp();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [billTypeFilter, setBillTypeFilter] = useState('ALL');
   const [subdivisionFilter, setSubdivisionFilter] = useState('ALL');
+  const [fyFilter, setFyFilter] = useState(activeFY || 'ALL');
+  const [sortBy, setSortBy] = useState('date-desc');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingBilling, setEditingBilling] = useState(null);
   const [prefillWoId, setPrefillWoId] = useState('');
-  const [viewingBilling, setViewingBilling] = useState(null);
+  const [viewingBillingId, setViewingBillingId] = useState(null);
   const [deleteTargetId, setDeleteTargetId] = useState(null);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+
+  const viewingBilling = viewingBillingId
+    ? billingList.find((b) => (b.id || b._id) === viewingBillingId) || null
+    : null;
+
+  useEffect(() => {
+    if (activeFY) {
+      setFyFilter(activeFY);
+      setCurrentPage(1);
+    }
+  }, [activeFY]);
 
   useEffect(() => {
     const targetWoId = location.state?.createForWorkOrderId;
@@ -49,20 +73,46 @@ export default function BillingPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  const filteredBills = billingList.filter((bill) => {
-    const q = searchTerm.toLowerCase();
-    const matchesSearch =
-      !q ||
-      bill.invoiceNumber?.toLowerCase().includes(q) ||
-      bill.workOrderNumber?.toLowerCase().includes(q) ||
-      bill.contractorName?.toLowerCase().includes(q) ||
-      bill.tenderNumber?.toLowerCase().includes(q);
-
-    const matchesStatus = statusFilter === 'ALL' || bill.status === statusFilter;
-    const matchesSub = subdivisionFilter === 'ALL' || bill.subdivisionId === subdivisionFilter;
-
-    return matchesSearch && matchesStatus && matchesSub;
+  const woLookup = new Map();
+  workOrders.forEach((wo) => {
+    if (wo.id) woLookup.set(wo.id, wo);
+    if (wo._id) woLookup.set(wo._id, wo);
   });
+
+  const filteredBills = billingList
+    .filter((bill) => {
+      const parentWo = woLookup.get(bill.workOrderId);
+      const effectiveFy = bill.financialYear || parentWo?.financialYear || '';
+      const q = searchTerm.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        bill.invoiceNumber?.toLowerCase().includes(q) ||
+        (parentWo?.workOrderNumber || bill.workOrderNumber)?.toLowerCase().includes(q) ||
+        (parentWo?.contractorName || bill.contractorName)?.toLowerCase().includes(q) ||
+        (parentWo?.tenderNumber || bill.tenderNumber)?.toLowerCase().includes(q);
+
+      const matchesStatus = statusFilter === 'ALL' || bill.status === statusFilter;
+      const matchesType = billTypeFilter === 'ALL' || (bill.billType || 'RA Bill') === billTypeFilter;
+      const matchesSub =
+        subdivisionFilter === 'ALL' ||
+        bill.subdivisionId === subdivisionFilter ||
+        bill.subdivision?._id === subdivisionFilter;
+      const matchesFy = fyFilter === 'ALL' || effectiveFy === fyFilter;
+
+      return matchesSearch && matchesStatus && matchesType && matchesSub && matchesFy;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'date-asc') return String(a.invoiceDate || '').localeCompare(String(b.invoiceDate || ''));
+      if (sortBy === 'net-desc') return (Number(b.netPayable) || 0) - (Number(a.netPayable) || 0);
+      if (sortBy === 'net-asc') return (Number(a.netPayable) || 0) - (Number(b.netPayable) || 0);
+      if (sortBy === 'invoice-asc') return String(a.invoiceNumber || '').localeCompare(String(b.invoiceNumber || ''));
+      return String(b.invoiceDate || '').localeCompare(String(a.invoiceDate || ''));
+    });
+
+  useEffect(() => {
+    const totalPages = Math.max(1, Math.ceil(filteredBills.length / pageSize));
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [filteredBills.length, pageSize, currentPage]);
 
   const paginatedBills = filteredBills.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
@@ -112,7 +162,7 @@ export default function BillingPage() {
 
   const handleSave = (data) => {
     if (editingBilling) {
-      updateBilling(editingBilling.id, data);
+      updateBilling(editingBilling.id || editingBilling._id, data);
     } else {
       addBilling(data);
     }
@@ -125,7 +175,23 @@ export default function BillingPage() {
     }
   };
 
-  const hasActiveFilters = searchTerm !== '' || statusFilter !== 'ALL' || subdivisionFilter !== 'ALL';
+  const hasActiveFilters =
+    searchTerm !== '' ||
+    statusFilter !== 'ALL' ||
+    billTypeFilter !== 'ALL' ||
+    subdivisionFilter !== 'ALL' ||
+    fyFilter !== 'ALL' ||
+    sortBy !== 'date-desc';
+
+  const handleResetFilters = () => {
+    setSearchTerm('');
+    setStatusFilter('ALL');
+    setBillTypeFilter('ALL');
+    setSubdivisionFilter('ALL');
+    setFyFilter('ALL');
+    setSortBy('date-desc');
+    setCurrentPage(1);
+  };
 
   const columns = [
     {
@@ -133,13 +199,18 @@ export default function BillingPage() {
       key: 'invoiceNumber',
       render: (val, row) => (
         <div>
-          <button
-            type="button"
-            onClick={() => setViewingBilling(row)}
-            className="font-semibold text-cobalt-700 hover:text-cobalt-900 font-mono text-[12.5px] hover:underline text-left block"
-          >
-            {val}
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setViewingBillingId(row.id || row._id)}
+              className="font-semibold text-cobalt-700 hover:text-cobalt-900 font-mono text-[12.5px] hover:underline text-left"
+            >
+              {val}
+            </button>
+            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-surface-subtle text-ink-secondary border border-hairline">
+              {row.billType || 'RA Bill'}
+            </span>
+          </div>
           <span className="text-[11px] text-ink-muted font-mono tabular-nums block">{formatDate(row.invoiceDate)}</span>
           {(row.dateOfCompletion || row.dateOfHandover) && (
             <span className="text-[10.5px] text-ink-muted font-mono block">
@@ -204,7 +275,7 @@ export default function BillingPage() {
         <div className="flex items-center justify-end gap-0.5">
           <button
             type="button"
-            onClick={() => setViewingBilling(row)}
+            onClick={() => setViewingBillingId(row.id || row._id)}
             className="p-1.5 rounded text-ink-muted hover:text-cobalt-700 hover:bg-surface-subtle transition-colors"
             title="Inspect Scrutiny & Deductions"
           >
@@ -220,7 +291,7 @@ export default function BillingPage() {
           </button>
           <button
             type="button"
-            onClick={() => setDeleteTargetId(row.id)}
+            onClick={() => setDeleteTargetId(row.id || row._id)}
             className="p-1.5 rounded text-ink-muted hover:text-[#A61B1B] hover:bg-[#FDF0F0] transition-colors"
             title="Delete Bill"
           >
@@ -277,6 +348,20 @@ export default function BillingPage() {
         </div>
 
         <select
+          value={billTypeFilter}
+          onChange={(e) => {
+            setBillTypeFilter(e.target.value);
+            setCurrentPage(1);
+          }}
+          className="px-2.5 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface text-ink-secondary focus:outline-none focus:border-cobalt-700 cursor-pointer"
+          aria-label="Filter by bill type"
+        >
+          <option value="ALL">All Bill Types</option>
+          <option value="RA Bill">RA Bills</option>
+          <option value="Final Bill">Final Bills</option>
+        </select>
+
+        <select
           value={subdivisionFilter}
           onChange={(e) => {
             setSubdivisionFilter(e.target.value);
@@ -287,21 +372,49 @@ export default function BillingPage() {
         >
           <option value="ALL">All Subdivisions</option>
           {subdivisions.map((s) => (
-            <option key={s.id} value={s.id}>
+            <option key={s.id || s._id} value={s.id || s._id}>
               {s.name}
             </option>
           ))}
         </select>
 
+        <select
+          value={fyFilter}
+          onChange={(e) => {
+            setFyFilter(e.target.value);
+            setCurrentPage(1);
+          }}
+          className="px-2.5 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface text-ink-secondary focus:outline-none focus:border-cobalt-700 cursor-pointer"
+          aria-label="Filter by financial year"
+        >
+          <option value="ALL">All Years</option>
+          {financialYears.map((fy) => (
+            <option key={fy.id || fy._id} value={fy.label}>
+              FY {fy.label}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={sortBy}
+          onChange={(e) => {
+            setSortBy(e.target.value);
+            setCurrentPage(1);
+          }}
+          className="px-2.5 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface text-ink-secondary focus:outline-none focus:border-cobalt-700 cursor-pointer"
+          aria-label="Sort billing vouchers"
+        >
+          <option value="date-desc">Newest Date</option>
+          <option value="date-asc">Oldest Date</option>
+          <option value="net-desc">Highest Net Payable</option>
+          <option value="net-asc">Lowest Net Payable</option>
+          <option value="invoice-asc">Invoice# A-Z</option>
+        </select>
+
         {hasActiveFilters && (
           <button
             type="button"
-            onClick={() => {
-              setSearchTerm('');
-              setStatusFilter('ALL');
-              setSubdivisionFilter('ALL');
-              setCurrentPage(1);
-            }}
+            onClick={handleResetFilters}
             className="text-xs font-medium text-cobalt-700 hover:underline px-1.5 whitespace-nowrap"
           >
             Reset
@@ -412,7 +525,7 @@ export default function BillingPage() {
 
       <BillingDetailModal
         isOpen={Boolean(viewingBilling)}
-        onClose={() => setViewingBilling(null)}
+        onClose={() => setViewingBillingId(null)}
         billing={viewingBilling}
         onEdit={handleEdit}
       />

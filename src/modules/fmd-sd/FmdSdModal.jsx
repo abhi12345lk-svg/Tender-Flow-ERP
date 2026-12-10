@@ -5,7 +5,7 @@ import Select from '../../components/common/Select';
 import Button from '../../components/common/Button';
 import { useApp } from '../../context/AppContext';
 import { validateSdReleaseGate, DEFAULT_SD_RELEASE_CONFIG } from '../../services/fmd/sdReleaseGate';
-import { ShieldCheck, AlertCircle, FileCheck, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 
 export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initialWorkOrderId = '' }) {
   const { workOrders } = useApp();
@@ -22,6 +22,7 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
     instrumentType: 'Bank Guarantee (FDR / BG)',
     bankName: '',
     instrumentReference: '',
+    issueDate: '',
     validityDate: '',
     uploadedDocuments: [],
     // SD Release Clearance Gate fields
@@ -50,6 +51,7 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
         instrumentType: editingItem.instrumentType || 'Bank Guarantee (FDR / BG)',
         bankName: editingItem.bankName || '',
         instrumentReference: editingItem.instrumentReference || '',
+        issueDate: editingItem.issueDate || '',
         validityDate: editingItem.validityDate || '',
         uploadedDocuments: editingItem.uploadedDocuments || [],
         releaseOrderNumber: editingItem.releaseOrderNumber || '',
@@ -61,10 +63,9 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
         releaseRemarks: editingItem.releaseRemarks || '',
       });
     } else {
-      const defaultWo =
-        (initialWorkOrderId &&
-          workOrders.find((w) => w.id === initialWorkOrderId || w._id === initialWorkOrderId)) ||
-        workOrders[0];
+      const defaultWo = initialWorkOrderId
+        ? workOrders.find((w) => w.id === initialWorkOrderId || w._id === initialWorkOrderId)
+        : null;
       setFormData({
         tenderNumber: defaultWo?.tenderNumber || '',
         tenderTitle: defaultWo?.title || '',
@@ -77,6 +78,7 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
         instrumentType: 'Bank Guarantee (FDR / BG)',
         bankName: '',
         instrumentReference: '',
+        issueDate: '',
         validityDate: '',
         uploadedDocuments: [],
         releaseOrderNumber: '',
@@ -89,7 +91,8 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
       });
     }
     setErrors({});
-  }, [editingItem, isOpen, workOrders, initialWorkOrderId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingItem, isOpen, initialWorkOrderId]);
 
   const handleWorkOrderSelect = (e) => {
     const selectedId = e.target.value;
@@ -102,8 +105,8 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
         tenderNumber: wo.tenderNumber,
         tenderTitle: wo.title,
         contractorName: wo.contractorName || '',
-        sdAmount: wo.sdAmount || prev.sdAmount,
-        emdAmount: wo.emdAmount || prev.emdAmount,
+        sdAmount: wo.sdAmount ?? prev.sdAmount,
+        emdAmount: wo.emdAmount ?? prev.emdAmount,
       }));
     } else {
       setFormData((prev) => ({
@@ -122,6 +125,19 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
     if (!formData.tenderTitle.trim()) {
       errs.tenderTitle = 'Tender Details / Title are required';
     }
+    if (formData.sdAmount !== '' && (isNaN(Number(formData.sdAmount)) || Number(formData.sdAmount) < 0)) {
+      errs.sdAmount = 'SD Amount cannot be negative';
+    }
+    if (formData.emdAmount !== '' && (isNaN(Number(formData.emdAmount)) || Number(formData.emdAmount) < 0)) {
+      errs.emdAmount = 'EMD Amount cannot be negative';
+    }
+    if (
+      formData.issueDate &&
+      formData.validityDate &&
+      new Date(formData.validityDate) <= new Date(formData.issueDate)
+    ) {
+      errs.validityDate = 'Validity date must be strictly after Issue date';
+    }
 
     // SD Release Clearance Gate enforcement
     const releaseValidation = validateSdReleaseGate(formData);
@@ -138,6 +154,11 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
     if (!validate()) return;
     onSave({
       ...formData,
+      tenderNumber: formData.tenderNumber.trim(),
+      tenderTitle: formData.tenderTitle.trim(),
+      contractorName: formData.contractorName.trim(),
+      bankName: formData.bankName.trim(),
+      instrumentReference: formData.instrumentReference.trim(),
       sdAmount: Number(formData.sdAmount) || 0,
       emdAmount: Number(formData.emdAmount) || 0,
     });
@@ -145,18 +166,7 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
   };
 
   const handleStatusChange = (val) => {
-    if (val === 'Released') {
-      setFormData((prev) => ({
-        ...prev,
-        fmdStatus: val,
-        releaseOrderNumber: prev.releaseOrderNumber || `REL-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
-        releaseApprovalDate: prev.releaseApprovalDate || new Date().toISOString().split('T')[0],
-        releaseApprovingAuthority: prev.releaseApprovingAuthority || 'Operations Director',
-        dlpClearanceStatus: prev.dlpClearanceStatus !== undefined ? prev.dlpClearanceStatus : true,
-      }));
-    } else {
-      setFormData((prev) => ({ ...prev, fmdStatus: val }));
-    }
+    setFormData((prev) => ({ ...prev, fmdStatus: val }));
   };
 
   const isReleasedStatus = formData.fmdStatus === 'Released';
@@ -192,7 +202,7 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
           >
             <option value="">-- Direct Tender (No Work Order Linked) --</option>
             {workOrders.map((wo) => (
-              <option key={wo.id} value={wo.id}>
+              <option key={wo.id || wo._id} value={wo.id || wo._id}>
                 {wo.workOrderNumber} | Tender: {wo.tenderNumber} - {wo.title || 'Work'}
               </option>
             ))}
@@ -236,18 +246,22 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
             label="SD Amount (Security Deposit)"
             name="sdAmount"
             type="number"
+            step="0.01"
             prefix="₹"
             value={formData.sdAmount}
             onChange={(e) => setFormData({ ...formData, sdAmount: e.target.value })}
+            error={errors.sdAmount}
           />
 
           <Input
             label="EMD Amount"
             name="emdAmount"
             type="number"
+            step="0.01"
             prefix="₹"
             value={formData.emdAmount}
             onChange={(e) => setFormData({ ...formData, emdAmount: e.target.value })}
+            error={errors.emdAmount}
           />
 
           <Select
@@ -297,14 +311,26 @@ export default function FmdSdModal({ isOpen, onClose, onSave, editingItem, initi
           />
         </div>
 
-        <Input
-          label="Instrument Validity Upto"
-          name="validityDate"
-          type="date"
-          value={formData.validityDate}
-          onChange={(e) => setFormData({ ...formData, validityDate: e.target.value })}
-          helperText="Bank Guarantee or deposit validity expiry date"
-        />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <Input
+            label="Instrument Issue Date"
+            name="issueDate"
+            type="date"
+            value={formData.issueDate}
+            onChange={(e) => setFormData({ ...formData, issueDate: e.target.value })}
+            helperText="Issuance / pledge date"
+          />
+
+          <Input
+            label="Instrument Validity Upto"
+            name="validityDate"
+            type="date"
+            value={formData.validityDate}
+            onChange={(e) => setFormData({ ...formData, validityDate: e.target.value })}
+            error={errors.validityDate}
+            helperText="Bank Guarantee or deposit validity expiry date"
+          />
+        </div>
 
         {/* SD RELEASE & SETTLEMENT DOCUMENTATION PANEL */}
         {isReleasedStatus && (

@@ -107,10 +107,10 @@ export const generateAgreementWordDocument = (agreement) => {
 </head>
 <body>
 
-  <h1>${isHindi ? 'लोक निर्माण विभाग (भवन एवं मार्ग)' : 'STATE PUBLIC WORKS DEPARTMENT'}</h1>
+  <h1>${isHindi ? 'अनुबंध एवं निर्माण प्रबंधन प्रणाली' : 'TENDERFLOW ERP · WORKS & CONTRACT MANAGEMENT'}</h1>
   <h2>${isHindi ? 'संविदा विलेख एवं कानूनी अनुबंध पत्र' : 'LEGAL ARTICLES OF CONTRACT AGREEMENT'}</h2>
   <div style="text-align: center; font-size: 9.5pt; color: #555; margin-bottom: 15pt;">
-    Template Form: ${agreement.templateType || 'Standard PWD Contract Form F-2'}
+    Template Form: ${agreement.templateType || 'Form F-2 (Lump Sum Contract)'}
   </div>
 
   <table class="meta-table">

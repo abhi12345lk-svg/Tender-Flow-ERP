@@ -30,6 +30,12 @@ const billingSchema = new mongoose.Schema(
       trim: true,
       index: true,
     },
+    billType: {
+      type: String,
+      enum: ['RA Bill', 'Final Bill'],
+      default: 'RA Bill',
+      index: true,
+    },
     invoiceDate: {
       type: Date,
       required: [true, 'Invoice date is required'],
@@ -42,6 +48,14 @@ const billingSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    dateOfCompletion: {
+      type: Date,
+      default: null,
+    },
+    dateOfHandover: {
+      type: Date,
+      default: null,
+    },
     amount: {
       type: Number,
       required: [true, 'Basic bill amount is required'],
@@ -51,11 +65,21 @@ const billingSchema = new mongoose.Schema(
     gstRate: {
       type: Number,
       min: [0, 'GST rate cannot be negative'],
-      default: 18, // Configurable tax assumption (e.g. 18%)
+      default: 18,
     },
     gstAmount: {
       type: Number,
       min: [0, 'GST amount cannot be negative'],
+      default: 0,
+    },
+    cgst: {
+      type: Number,
+      min: [0, 'CGST cannot be negative'],
+      default: 0,
+    },
+    sgst: {
+      type: Number,
+      min: [0, 'SGST cannot be negative'],
       default: 0,
     },
     totalAmount: {
@@ -74,8 +98,14 @@ const billingSchema = new mongoose.Schema(
       sdAmount: { type: Number, min: 0, default: 0 },
       tdsAmount: { type: Number, min: 0, default: 0 },
       labourCess: { type: Number, min: 0, default: 0 },
+      gstTdsAmount: { type: Number, min: 0, default: 0 },
       royalty: { type: Number, min: 0, default: 0 },
       penalty: { type: Number, min: 0, default: 0 },
+      sdAmountExempt: { type: Boolean, default: false },
+      tdsAmountExempt: { type: Boolean, default: false },
+      labourCessExempt: { type: Boolean, default: false },
+      gstTdsAmountExempt: { type: Boolean, default: false },
+      applyGstTds: { type: Boolean, default: false },
     },
     totalDeductions: {
       type: Number,

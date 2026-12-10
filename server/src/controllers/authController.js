@@ -92,7 +92,7 @@ export const setupInitialAdmin = async (req, res, next) => {
       email,
       password,
       role: role || 'Admin',
-      department: department || 'Public Works Department',
+      department: department || 'Operations & Contract Management',
     });
 
     const token = signToken({

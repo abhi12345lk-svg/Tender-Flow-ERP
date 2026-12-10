@@ -99,7 +99,11 @@ export const calculateInstrumentExpiry = (
  * @param {number} warningDays - Configurable warning window
  * @returns {object} Aggregated counts and lists of urgent instruments
  */
-export const summarizeFmdExpiries = (fmdList = [], warningDays = DEFAULT_EXPIRY_WARNING_DAYS) => {
+export const summarizeFmdExpiries = (
+  fmdList = [],
+  warningDays = DEFAULT_EXPIRY_WARNING_DAYS,
+  referenceDate = new Date()
+) => {
   let activeCount = 0;
   let expiringSoonCount = 0;
   let expiredCount = 0;
@@ -109,7 +113,7 @@ export const summarizeFmdExpiries = (fmdList = [], warningDays = DEFAULT_EXPIRY_
   fmdList.forEach((item) => {
     // Only check active custody instruments (ignore already released or forfeited items)
     const isReleasedOrForfeited = item.fmdStatus === 'Released' || item.fmdStatus === 'Forfeited';
-    const expiry = calculateInstrumentExpiry(item.validityDate, warningDays);
+    const expiry = calculateInstrumentExpiry(item.validityDate, warningDays, referenceDate);
 
     if (isReleasedOrForfeited) {
       // Historical instrument

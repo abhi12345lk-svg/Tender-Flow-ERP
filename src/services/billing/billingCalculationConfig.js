@@ -148,9 +148,14 @@ export const calculateBillingBreakdown = (
     }
 
     // Auto-computed amount based on base value
+    const effectiveRate =
+      fieldKey === 'gstTdsAmount' && Boolean(rawDeductions.applyGstTds)
+        ? Number(dedConfig.standardRate || 2)
+        : dedConfig.defaultRate;
+
     let computed = 0;
-    if (dedConfig.calculationBase === 'baseAmount' && dedConfig.defaultRate > 0) {
-      computed = roundToTwo((base * dedConfig.defaultRate) / 100);
+    if (dedConfig.calculationBase === 'baseAmount' && effectiveRate > 0) {
+      computed = roundToTwo((base * effectiveRate) / 100);
     }
 
     // Check if user has explicitly provided/overridden the value
@@ -161,7 +166,7 @@ export const calculateBillingBreakdown = (
     return {
       key: fieldKey,
       label: dedConfig.label,
-      rate: dedConfig.defaultRate,
+      rate: effectiveRate,
       calculationBase: dedConfig.calculationBase,
       baseValue: base,
       computedAmount: computed,
@@ -207,6 +212,11 @@ export const calculateBillingBreakdown = (
       royalty: royaltyItem.amount,
       penalty: penaltyItem.amount,
       gstTdsAmount: gstTdsItem.amount,
+      sdAmountExempt: sdItem.isExempt,
+      tdsAmountExempt: itTdsItem.isExempt,
+      labourCessExempt: labourCessItem.isExempt,
+      gstTdsAmountExempt: gstTdsItem.isExempt,
+      applyGstTds: Boolean(rawDeductions.applyGstTds),
     },
     deductionBreakdown: {
       sd: sdItem,

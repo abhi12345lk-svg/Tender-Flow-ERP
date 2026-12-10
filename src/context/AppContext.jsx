@@ -116,17 +116,32 @@ export function AppProvider({ children }) {
     init();
   }, []);
 
-  // Switch Active FY (persists locally in Dexie IndexedDB)
+  // Switch Active FY (persists locally in device storage and keeps single Active status)
   const handleSetActiveFY = async (fyLabel) => {
+    const target = financialYears.find((f) => f.label === fyLabel);
     setActiveFY(fyLabel);
     setFinancialYears((prev) =>
-      prev.map((fy) => ({ ...fy, isCurrent: fy.label === fyLabel }))
+      prev.map((fy) => {
+        if (fy.label === fyLabel) {
+          return { ...fy, isCurrent: true, status: 'Active' };
+        }
+        return {
+          ...fy,
+          isCurrent: false,
+          status: fy.status === 'Active' ? 'Closed' : fy.status,
+        };
+      })
     );
 
-    const target = financialYears.find((f) => f.label === fyLabel);
-    if (target?.id) {
+    const targetId = target?.id || target?._id;
+    if (targetId) {
       try {
-        await dataService.local.financialYears.setActive(target.id);
+        await dataService.local.financialYears.setActive(targetId);
+        await auditService.logUpdate('financialYears', targetId, target, {
+          ...target,
+          isCurrent: true,
+          status: 'Active',
+        });
       } catch (err) {
         console.warn('Local active FY update error:', err.message);
       }
@@ -139,22 +154,47 @@ export function AppProvider({ children }) {
     });
   };
 
-  // 1. Financial Year CRUD (Local-First IndexedDB Persistence)
+  // 1. Financial Year CRUD (Single Active enforcement & Work Order dependency guard)
   const addFinancialYear = async (fyData) => {
+    const makeActive = fyData.status === 'Active' || financialYears.length === 0;
     const newFy = {
       id: generateId('fy'),
       ...fyData,
-      isCurrent: financialYears.length === 0,
+      status: makeActive ? 'Active' : fyData.status || 'Upcoming',
+      isCurrent: makeActive,
     };
 
     try {
+      if (makeActive) {
+        const existingFys = await dataService.local.financialYears.getAll();
+        for (const existing of existingFys) {
+          const eid = existing.id || existing._id;
+          if (existing.isCurrent || existing.status === 'Active') {
+            await dataService.local.financialYears.update(eid, {
+              isCurrent: false,
+              status: existing.status === 'Active' ? 'Closed' : existing.status,
+            });
+          }
+        }
+      }
       await dataService.local.financialYears.create(newFy);
+      await auditService.logCreate('financialYears', newFy.id, newFy);
     } catch (err) {
       console.warn('Device storage write error:', err.message);
+      await auditService.logFailure('financialYears', newFy.id, 'CREATE', err);
     }
 
-    setFinancialYears((prev) => [newFy, ...prev]);
-    if (newFy.isCurrent || !activeFY) {
+    setFinancialYears((prev) => {
+      const normalizedPrev = makeActive
+        ? prev.map((fy) => ({
+            ...fy,
+            isCurrent: false,
+            status: fy.status === 'Active' ? 'Closed' : fy.status,
+          }))
+        : prev;
+      return [newFy, ...normalizedPrev];
+    });
+    if (makeActive || !activeFY) {
       setActiveFY(newFy.label);
     }
     addToast({
@@ -166,19 +206,79 @@ export function AppProvider({ children }) {
   };
 
   const updateFinancialYear = async (id, fyData) => {
+    const oldItem = financialYears.find((item) => item.id === id || item._id === id);
+    const makeActive = fyData.status === 'Active';
+    const nextIsCurrent = makeActive ? true : fyData.status && fyData.status !== 'Active' ? false : Boolean(oldItem?.isCurrent);
+    const mergedFy = {
+      ...oldItem,
+      ...fyData,
+      isCurrent: nextIsCurrent,
+    };
+
     try {
-      await dataService.local.financialYears.update(id, fyData);
+      if (makeActive) {
+        const existingFys = await dataService.local.financialYears.getAll();
+        for (const existing of existingFys) {
+          const eid = existing.id || existing._id;
+          if (eid !== id && (existing.isCurrent || existing.status === 'Active')) {
+            await dataService.local.financialYears.update(eid, {
+              isCurrent: false,
+              status: existing.status === 'Active' ? 'Closed' : existing.status,
+            });
+          }
+        }
+      }
+      await dataService.local.financialYears.update(oldItem?.id || id, mergedFy);
+      await auditService.logUpdate('financialYears', id, oldItem, mergedFy);
+
+      // Cascade renamed FY label cleanly to linked Work Orders and Bills
+      if (oldItem?.label && fyData.label && oldItem.label !== fyData.label) {
+        const affectedWos = workOrders.filter((w) => w.financialYear === oldItem.label);
+        for (const wo of affectedWos) {
+          await dataService.local.workOrders.update(wo.id || wo._id, { financialYear: fyData.label });
+        }
+        const affectedBills = billingList.filter((b) => b.financialYear === oldItem.label);
+        for (const bill of affectedBills) {
+          await dataService.local.billing.update(bill.id || bill._id, { financialYear: fyData.label });
+        }
+        setWorkOrders((prev) =>
+          prev.map((w) => (w.financialYear === oldItem.label ? { ...w, financialYear: fyData.label } : w))
+        );
+        setBillingList((prev) =>
+          prev.map((b) => (b.financialYear === oldItem.label ? { ...b, financialYear: fyData.label } : b))
+        );
+      }
     } catch (err) {
       console.warn('IndexedDB update error:', err.message);
+      await auditService.logFailure('financialYears', id, 'UPDATE', err);
     }
 
-    setFinancialYears((prev) => prev.map((item) => (item.id === id || item._id === id ? { ...item, ...fyData } : item)));
+    setFinancialYears((prev) =>
+      prev.map((item) => {
+        if (item.id === id || item._id === id) return mergedFy;
+        if (makeActive) {
+          return {
+            ...item,
+            isCurrent: false,
+            status: item.status === 'Active' ? 'Closed' : item.status,
+          };
+        }
+        return item;
+      })
+    );
+
+    if (makeActive || (oldItem?.label === activeFY && fyData.label)) {
+      setActiveFY(mergedFy.label);
+    }
+
     addToast({ type: 'success', title: 'Financial Year Updated', message: 'Financial year details saved.' });
   };
 
   const deleteFinancialYear = async (id) => {
     const target = financialYears.find((f) => f.id === id || f._id === id);
-    if (target?.isCurrent) {
+    if (!target) return false;
+
+    if (target.isCurrent || target.status === 'Active' || target.label === activeFY) {
       addToast({
         type: 'error',
         title: 'Cannot Delete Active FY',
@@ -187,18 +287,30 @@ export function AppProvider({ children }) {
       return false;
     }
 
+    const linkedWoCount = workOrders.filter((w) => w.financialYear === target.label).length;
+    if (linkedWoCount > 0) {
+      addToast({
+        type: 'error',
+        title: 'Cannot Delete Financial Year',
+        message: `Action blocked: ${linkedWoCount} Work Order(s) are linked to FY ${target.label}.`,
+      });
+      return false;
+    }
+
     try {
-      await dataService.local.financialYears.delete(target?.id || id);
+      await dataService.local.financialYears.delete(target.id || id);
+      await auditService.logDelete('financialYears', target.id || id, target);
     } catch (err) {
       console.warn('IndexedDB delete error:', err.message);
+      await auditService.logFailure('financialYears', id, 'DELETE', err);
     }
 
     setFinancialYears((prev) => prev.filter((item) => item.id !== id && item._id !== id));
-    addToast({ type: 'warning', title: 'Financial Year Deleted', message: `FY ${target?.label || ''} removed.` });
+    addToast({ type: 'warning', title: 'Financial Year Deleted', message: `FY ${target.label} removed.` });
     return true;
   };
 
-  // 2. Subdivision CRUD (Local-First IndexedDB Persistence)
+  // 2. Subdivision CRUD (Dependency checks & Work Order/Billing name sync)
   const addSubdivision = async (subData) => {
     const newSub = { id: generateId('sub'), ...subData };
 
@@ -218,8 +330,39 @@ export function AppProvider({ children }) {
   const updateSubdivision = async (id, subData) => {
     const oldItem = subdivisions.find((item) => item.id === id || item._id === id);
     try {
-      await dataService.local.subdivisions.update(id, subData);
+      await dataService.local.subdivisions.update(oldItem?.id || id, subData);
       await auditService.logUpdate('subdivisions', id, oldItem, subData);
+
+      if (subData.name && oldItem?.name !== subData.name) {
+        const subId = oldItem?.id || id;
+        const subRemoteId = oldItem?._id;
+        const affectedWos = workOrders.filter(
+          (w) => w.subdivisionId === subId || (subRemoteId && (w.subdivisionId === subRemoteId || w.subdivision?._id === subRemoteId))
+        );
+        for (const wo of affectedWos) {
+          await dataService.local.workOrders.update(wo.id || wo._id, { subdivisionName: subData.name });
+        }
+        const affectedBills = billingList.filter(
+          (b) => b.subdivisionId === subId || (subRemoteId && (b.subdivisionId === subRemoteId || b.subdivision?._id === subRemoteId))
+        );
+        for (const bill of affectedBills) {
+          await dataService.local.billing.update(bill.id || bill._id, { subdivisionName: subData.name });
+        }
+        setWorkOrders((prev) =>
+          prev.map((w) =>
+            w.subdivisionId === subId || (subRemoteId && (w.subdivisionId === subRemoteId || w.subdivision?._id === subRemoteId))
+              ? { ...w, subdivisionName: subData.name }
+              : w
+          )
+        );
+        setBillingList((prev) =>
+          prev.map((b) =>
+            b.subdivisionId === subId || (subRemoteId && (b.subdivisionId === subRemoteId || b.subdivision?._id === subRemoteId))
+              ? { ...b, subdivisionName: subData.name }
+              : b
+          )
+        );
+      }
     } catch (err) {
       console.warn('IndexedDB update error:', err.message);
       await auditService.logFailure('subdivisions', id, 'UPDATE', err);
@@ -231,9 +374,28 @@ export function AppProvider({ children }) {
 
   const deleteSubdivision = async (id) => {
     const target = subdivisions.find((item) => item.id === id || item._id === id);
+    if (!target) return false;
+
+    const targetIds = new Set([target.id, target._id].filter(Boolean));
+    const linkedWoCount = workOrders.filter(
+      (w) => targetIds.has(w.subdivisionId) || targetIds.has(w.subdivision?._id || w.subdivision)
+    ).length;
+    const linkedBillCount = billingList.filter(
+      (b) => targetIds.has(b.subdivisionId) || targetIds.has(b.subdivision?._id || b.subdivision)
+    ).length;
+
+    if (linkedWoCount > 0 || linkedBillCount > 0) {
+      addToast({
+        type: 'error',
+        title: 'Cannot Delete Business Unit',
+        message: `Action blocked: ${linkedWoCount} Work Order(s) and ${linkedBillCount} Bill(s) depend on this unit.`,
+      });
+      return false;
+    }
+
     try {
-      await dataService.local.subdivisions.delete(id);
-      await auditService.logDelete('subdivisions', id, target);
+      await dataService.local.subdivisions.delete(target.id || id);
+      await auditService.logDelete('subdivisions', target.id || id, target);
     } catch (err) {
       console.warn('IndexedDB delete error:', err.message);
       await auditService.logFailure('subdivisions', id, 'DELETE', err);
@@ -244,9 +406,19 @@ export function AppProvider({ children }) {
     return true;
   };
 
-  // 3. Work Order CRUD
+  // 3. Work Order CRUD (Baseline preservation & parent-child reference guards)
   const addWorkOrder = async (woData) => {
-    const newWo = { id: generateId('wo'), ...woData };
+    const newWo = {
+      id: generateId('wo'),
+      ...woData,
+      originalSanctionedAmount:
+        woData.originalSanctionedAmount !== undefined && woData.originalSanctionedAmount !== null
+          ? Number(woData.originalSanctionedAmount)
+          : Number(woData.workOrderAmount) || 0,
+      originalStipulatedCompletionDate:
+        woData.originalStipulatedCompletionDate || woData.stipulatedDateOfCompletion || '',
+      amendments: Array.isArray(woData.amendments) ? woData.amendments : [],
+    };
 
     try {
       await dataService.local.workOrders.create(newWo);
@@ -267,23 +439,105 @@ export function AppProvider({ children }) {
 
   const updateWorkOrder = async (id, woData) => {
     const oldItem = workOrders.find((item) => item.id === id || item._id === id);
+    const preservedPayload = {
+      ...woData,
+      originalSanctionedAmount:
+        oldItem?.originalSanctionedAmount !== undefined && oldItem?.originalSanctionedAmount !== null
+          ? oldItem.originalSanctionedAmount
+          : Number(oldItem?.workOrderAmount ?? woData.workOrderAmount) || 0,
+      originalStipulatedCompletionDate:
+        oldItem?.originalStipulatedCompletionDate || oldItem?.stipulatedDateOfCompletion || woData.stipulatedDateOfCompletion || '',
+    };
+
     try {
-      await dataService.local.workOrders.update(id, woData);
-      await auditService.logUpdate('workOrders', id, oldItem, woData);
+      await dataService.local.workOrders.update(oldItem?.id || id, preservedPayload);
+      await auditService.logUpdate('workOrders', id, oldItem, preservedPayload);
+
+      // Propagate core reference changes to dependent child modules
+      const woIds = new Set([oldItem?.id, oldItem?._id, id].filter(Boolean));
+      const nextWoNum = preservedPayload.workOrderNumber ?? oldItem?.workOrderNumber;
+      const nextTenderNum = preservedPayload.tenderNumber ?? oldItem?.tenderNumber;
+      const nextContractor = preservedPayload.contractorName ?? oldItem?.contractorName;
+
+      const refChanged =
+        oldItem &&
+        (nextWoNum !== oldItem.workOrderNumber ||
+          nextTenderNum !== oldItem.tenderNumber ||
+          nextContractor !== oldItem.contractorName);
+
+      if (refChanged) {
+        const childPatch = {
+          workOrderNumber: nextWoNum,
+          tenderNumber: nextTenderNum,
+          contractorName: nextContractor,
+        };
+        const matchedAgrs = agreements.filter((a) => woIds.has(a.workOrderId) || a.workOrderNumber === oldItem.workOrderNumber);
+        for (const a of matchedAgrs) {
+          await dataService.local.agreements.update(a.id || a._id, childPatch);
+        }
+        const matchedBills = billingList.filter((b) => woIds.has(b.workOrderId) || b.workOrderNumber === oldItem.workOrderNumber);
+        for (const b of matchedBills) {
+          await dataService.local.billing.update(b.id || b._id, childPatch);
+        }
+        const matchedFmd = fmdList.filter((f) => woIds.has(f.workOrderId) || f.workOrderNumber === oldItem.workOrderNumber);
+        for (const f of matchedFmd) {
+          await dataService.local.fmdSd.update(f.id || f._id, childPatch);
+        }
+
+        setAgreements((prev) =>
+          prev.map((a) =>
+            woIds.has(a.workOrderId) || a.workOrderNumber === oldItem.workOrderNumber ? { ...a, ...childPatch } : a
+          )
+        );
+        setBillingList((prev) =>
+          prev.map((b) =>
+            woIds.has(b.workOrderId) || b.workOrderNumber === oldItem.workOrderNumber ? { ...b, ...childPatch } : b
+          )
+        );
+        setFmdList((prev) =>
+          prev.map((f) =>
+            woIds.has(f.workOrderId) || f.workOrderNumber === oldItem.workOrderNumber ? { ...f, ...childPatch } : f
+          )
+        );
+      }
     } catch (err) {
       console.warn('IndexedDB update error:', err.message);
       await auditService.logFailure('workOrders', id, 'UPDATE', err);
     }
 
-    setWorkOrders((prev) => prev.map((item) => (item.id === id || item._id === id ? { ...item, ...woData } : item)));
+    setWorkOrders((prev) =>
+      prev.map((item) => (item.id === id || item._id === id ? { ...item, ...preservedPayload } : item))
+    );
     addToast({ type: 'success', title: 'Work Order Updated', message: 'Changes saved on this device.' });
   };
 
   const deleteWorkOrder = async (id) => {
     const target = workOrders.find((item) => item.id === id || item._id === id);
+    if (!target) return false;
+
+    const targetIds = new Set([target.id, target._id, id].filter(Boolean));
+    const linkedAgrs = agreements.filter(
+      (a) => targetIds.has(a.workOrderId) || (target.workOrderNumber && a.workOrderNumber === target.workOrderNumber)
+    ).length;
+    const linkedBills = billingList.filter(
+      (b) => targetIds.has(b.workOrderId) || (target.workOrderNumber && b.workOrderNumber === target.workOrderNumber)
+    ).length;
+    const linkedFmd = fmdList.filter(
+      (f) => targetIds.has(f.workOrderId) || (target.workOrderNumber && f.workOrderNumber === target.workOrderNumber)
+    ).length;
+
+    if (linkedAgrs > 0 || linkedBills > 0 || linkedFmd > 0) {
+      addToast({
+        type: 'error',
+        title: 'Cannot Delete Work Order',
+        message: `Action blocked: ${linkedAgrs} Agreement(s), ${linkedBills} Bill(s), and ${linkedFmd} FMD/SD record(s) are linked to ${target.workOrderNumber}.`,
+      });
+      return false;
+    }
+
     try {
-      await dataService.local.workOrders.delete(id);
-      await auditService.logDelete('workOrders', id, target);
+      await dataService.local.workOrders.delete(target.id || id);
+      await auditService.logDelete('workOrders', target.id || id, target);
     } catch (err) {
       console.warn('IndexedDB delete error:', err.message);
       await auditService.logFailure('workOrders', id, 'DELETE', err);
@@ -449,7 +703,40 @@ export function AppProvider({ children }) {
   };
 
   const addFmdDocument = async (fmdId, docFile) => {
-    // Read file as base64 data URL for offline persistence in IndexedDB
+    if (!docFile) return false;
+
+    const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 MB matches backend Multer limit
+    const ALLOWED_TYPES = new Set([
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+    ]);
+    const ALLOWED_EXT_RE = /\.(pdf|doc|docx|jpg|jpeg|png|webp)$/i;
+
+    if (docFile.size > MAX_FILE_SIZE) {
+      addToast({
+        type: 'error',
+        title: 'File Too Large',
+        message: `"${docFile.name}" exceeds the 15 MB maximum file size.`,
+      });
+      return false;
+    }
+
+    const mimeValid = docFile.type ? ALLOWED_TYPES.has(docFile.type.toLowerCase()) : false;
+    const extValid = ALLOWED_EXT_RE.test(docFile.name || '');
+    if (!mimeValid && !extValid) {
+      addToast({
+        type: 'error',
+        title: 'Unsupported File Type',
+        message: 'Only PDF, Word (.doc, .docx), JPG, PNG, and WEBP documents are supported.',
+      });
+      return false;
+    }
+
+    // Read file as base64 data URL for offline persistence in device storage
     const readDataUrl = (file) =>
       new Promise((resolve) => {
         const reader = new FileReader();
@@ -459,6 +746,14 @@ export function AppProvider({ children }) {
       });
 
     const dataUrl = await readDataUrl(docFile);
+    if (!dataUrl) {
+      addToast({
+        type: 'error',
+        title: 'Attachment Read Error',
+        message: `Could not read "${docFile.name}".`,
+      });
+      return false;
+    }
 
     const newDoc = {
       id: generateId('doc'),

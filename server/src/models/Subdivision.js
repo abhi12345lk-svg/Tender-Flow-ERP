@@ -12,6 +12,7 @@ const subdivisionSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: '',
+      index: true,
     },
     inCharge: {
       type: String,

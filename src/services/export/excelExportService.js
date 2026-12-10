@@ -150,6 +150,7 @@ export const exportBillingExcel = (billingList = [], options = {}) => {
   const headers = [
     'S.No.',
     'Invoice No.',
+    'Bill Type',
     'Work Order No.',
     'Tender No.',
     'Contractor / Vendor',
@@ -227,6 +228,7 @@ export const exportBillingExcel = (billingList = [], options = {}) => {
     return [
       idx + 1,
       bill.invoiceNumber || '-',
+      bill.billType || 'RA Bill',
       bill.workOrderNumber || '-',
       bill.tenderNumber || '-',
       bill.contractorName || '-',
@@ -251,6 +253,7 @@ export const exportBillingExcel = (billingList = [], options = {}) => {
 
   const summaryRow = [
     'TOTAL',
+    '',
     '',
     '',
     `${billingList.length} Bill Records`,
@@ -279,6 +282,7 @@ export const exportBillingExcel = (billingList = [], options = {}) => {
   ws['!cols'] = [
     { wch: 8 },  // S.No
     { wch: 20 }, // Invoice No
+    { wch: 14 }, // Bill Type
     { wch: 22 }, // Work Order No
     { wch: 18 }, // Tender No
     { wch: 25 }, // Contractor
@@ -518,7 +522,7 @@ export const exportAgreementsExcel = (agreements = [], options = {}) => {
       agr.workOrderNumber || '-',
       agr.tenderNumber || '-',
       agr.contractorName || '-',
-      agr.templateType || 'Standard Form F-2',
+      agr.templateType || 'Form F-2 (Lump Sum Contract)',
       agr.stampDutyNumber || 'E-STAMP-EXEMPTED',
       stampVal,
       agr.status || 'Active',
@@ -578,9 +582,10 @@ export const exportFmdSdExcel = (fmdList = [], options = {}) => {
     'Instrument Ref / BG No.',
     'Security Deposit SD (₹)',
     'Earnest Money EMD (₹)',
+    'Issue Date',
     'Validity Expiry Date',
     'FMD Custody Status',
-    'Verification Status',
+    'Release Order Ref',
   ];
 
   let totalSd = 0;
@@ -604,9 +609,10 @@ export const exportFmdSdExcel = (fmdList = [], options = {}) => {
       fmd.instrumentReference || '-',
       sd,
       emd,
+      formatDate(fmd.issueDate),
       formatDate(fmd.validityDate),
       fmd.fmdStatus || 'Deposited',
-      fmd.verificationStatus || 'Verified & Pledged',
+      fmd.releaseOrderNumber || '-',
     ];
   });
 
@@ -621,6 +627,7 @@ export const exportFmdSdExcel = (fmdList = [], options = {}) => {
     '',
     totalSd,
     totalEmd,
+    '',
     '',
     '',
     '',
@@ -640,9 +647,10 @@ export const exportFmdSdExcel = (fmdList = [], options = {}) => {
     { wch: 22 }, // Instrument Ref
     { wch: 22 }, // SD Amount
     { wch: 22 }, // EMD Amount
+    { wch: 15 }, // Issue Date
     { wch: 16 }, // Validity
     { wch: 18 }, // Custody Status
-    { wch: 24 }, // Verification Status
+    { wch: 24 }, // Release Order Ref
   ];
 
   const wb = XLSX.utils.book_new();

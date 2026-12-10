@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2, Printer, FileSpreadsheet, ArrowRight } from 'lucide-react';
+import { Plus, Edit2, Trash2, Printer, FileSpreadsheet, Search, RotateCcw } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { formatCurrency } from '../../utils/formatters';
 import DataTable from '../../components/common/DataTable';
@@ -24,12 +24,63 @@ export default function SubdivisionsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSub, setEditingSub] = useState(null);
   const [deleteTargetId, setDeleteTargetId] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState('name-asc');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [selectedSubdivisionId, setSelectedSubdivisionId] = useState(subdivisions[0]?.id || 'ALL');
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 
+  const countLinkedWorks = (subId) =>
+    workOrders.filter((w) => w.subdivisionId === subId || w.subdivision?._id === subId).length;
+
+  const filteredSubdivisions = subdivisions
+    .filter((s) => {
+      const q = searchTerm.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        (s.name || '').toLowerCase().includes(q) ||
+        (s.code || '').toLowerCase().includes(q) ||
+        (s.inCharge || '').toLowerCase().includes(q) ||
+        (s.location || '').toLowerCase().includes(q);
+      const matchesStatus = statusFilter === 'ALL' || s.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'name-desc') return String(b.name || '').localeCompare(String(a.name || ''));
+      if (sortBy === 'works-desc') {
+        return countLinkedWorks(b.id || b._id) - countLinkedWorks(a.id || a._id);
+      }
+      return String(a.name || '').localeCompare(String(b.name || ''));
+    });
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter, sortBy]);
+
+  useEffect(() => {
+    const totalPages = Math.max(1, Math.ceil(filteredSubdivisions.length / pageSize));
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [filteredSubdivisions.length, pageSize, currentPage]);
+
+  const paginatedSubdivisions = filteredSubdivisions.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
+
+  const hasActiveFilters = searchTerm.trim() !== '' || statusFilter !== 'ALL' || sortBy !== 'name-asc';
+  const handleResetFilters = () => {
+    setSearchTerm('');
+    setStatusFilter('ALL');
+    setSortBy('name-asc');
+    setCurrentPage(1);
+  };
+
   const inspectedSub =
+    filteredSubdivisions.find((s) => s.id === selectedSubdivisionId || s._id === selectedSubdivisionId) ||
+    filteredSubdivisions[0] ||
     subdivisions.find((s) => s.id === selectedSubdivisionId || s._id === selectedSubdivisionId) ||
-    subdivisions[0] ||
     null;
 
   const inspectedId = inspectedSub?.id || inspectedSub?._id;
@@ -42,7 +93,7 @@ export default function SubdivisionsPage() {
   const inspectedSanctionedTotal = linkedWOs.reduce((sum, w) => sum + (Number(w.workOrderAmount) || 0), 0);
 
   const handleExportExcel = () => {
-    if (subdivisions.length === 0) {
+    if (filteredSubdivisions.length === 0) {
       addToast({
         type: 'warning',
         title: 'No Records',
@@ -50,11 +101,11 @@ export default function SubdivisionsPage() {
       });
       return;
     }
-    exportSubdivisionsExcel(subdivisions, workOrders);
+    exportSubdivisionsExcel(filteredSubdivisions, workOrders);
     addToast({
       type: 'success',
       title: 'Excel Register Exported',
-      message: `Downloaded subdivisions register (${subdivisions.length} records) as .xlsx.`,
+      message: `Downloaded subdivisions register (${filteredSubdivisions.length} records) as .xlsx.`,
     });
   };
 
@@ -70,7 +121,7 @@ export default function SubdivisionsPage() {
 
   const handleSave = (data) => {
     if (editingSub) {
-      updateSubdivision(editingSub.id, data);
+      updateSubdivision(editingSub.id || editingSub._id, data);
     } else {
       addSubdivision(data);
     }
@@ -81,11 +132,14 @@ export default function SubdivisionsPage() {
       const associatedWOs = workOrders.filter(
         (w) => w.subdivisionId === deleteTargetId || w.subdivision?._id === deleteTargetId
       );
-      if (associatedWOs.length > 0) {
+      const associatedBills = billingList.filter(
+        (b) => b.subdivisionId === deleteTargetId || b.subdivision?._id === deleteTargetId
+      );
+      if (associatedWOs.length > 0 || associatedBills.length > 0) {
         addToast({
           type: 'error',
           title: 'Cannot Delete Subdivision',
-          message: `Action blocked: ${associatedWOs.length} Work Order(s) are assigned to this subdivision.`,
+          message: `Action blocked: ${associatedWOs.length} Work Order(s) and ${associatedBills.length} Billing voucher(s) are assigned to this subdivision.`,
         });
         setDeleteTargetId(null);
         return;
@@ -116,7 +170,8 @@ export default function SubdivisionsPage() {
       key: 'associatedWorkOrders',
       align: 'right',
       render: (_, row) => {
-        const count = workOrders.filter((w) => w.subdivisionId === row.id).length;
+        const rowId = row.id || row._id;
+        const count = workOrders.filter((w) => w.subdivisionId === rowId || w.subdivision?._id === rowId).length;
         return <span className="font-mono text-xs font-medium tabular-nums text-ink">{count}</span>;
       },
     },
@@ -125,7 +180,8 @@ export default function SubdivisionsPage() {
       key: 'associatedBilling',
       align: 'right',
       render: (_, row) => {
-        const count = billingList.filter((b) => b.subdivisionId === row.id).length;
+        const rowId = row.id || row._id;
+        const count = billingList.filter((b) => b.subdivisionId === rowId || b.subdivision?._id === rowId).length;
         return <span className="font-mono text-xs font-medium tabular-nums text-ink">{count}</span>;
       },
     },
@@ -138,36 +194,97 @@ export default function SubdivisionsPage() {
       header: 'Actions',
       key: 'actions',
       align: 'right',
-      render: (_, row) => (
-        <div
-          className="flex items-center justify-end gap-0.5"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            type="button"
-            onClick={() => handleEdit(row)}
-            className="p-1.5 rounded text-ink-muted hover:text-cobalt-700 hover:bg-surface-subtle transition-colors"
-            title="Edit Subdivision"
+      render: (_, row) => {
+        const rowId = row.id || row._id;
+        const linkedWosCount = workOrders.filter(
+          (w) => w.subdivisionId === rowId || w.subdivision?._id === rowId
+        ).length;
+        const linkedBillsCount = billingList.filter(
+          (b) => b.subdivisionId === rowId || b.subdivision?._id === rowId
+        ).length;
+        const deleteBlocked = linkedWosCount > 0 || linkedBillsCount > 0;
+
+        return (
+          <div
+            className="flex items-center justify-end gap-0.5"
+            onClick={(e) => e.stopPropagation()}
           >
-            <Edit2 className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setDeleteTargetId(row.id)}
-            className="p-1.5 rounded text-ink-muted hover:text-[#A61B1B] hover:bg-[#FDF0F0] transition-colors"
-            title="Delete Subdivision"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      ),
+            <button
+              type="button"
+              onClick={() => handleEdit(row)}
+              className="p-1.5 rounded text-ink-muted hover:text-cobalt-700 hover:bg-surface-subtle transition-colors"
+              title="Edit Subdivision"
+            >
+              <Edit2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleteTargetId(rowId)}
+              disabled={deleteBlocked}
+              className={`p-1.5 rounded transition-colors ${
+                deleteBlocked
+                  ? 'text-ink-faint cursor-not-allowed'
+                  : 'text-ink-muted hover:text-[#A61B1B] hover:bg-[#FDF0F0]'
+              }`}
+              title={
+                deleteBlocked
+                  ? `Cannot delete: ${linkedWosCount} Work Order(s), ${linkedBillsCount} Bill(s) linked`
+                  : 'Delete Subdivision'
+              }
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        );
+      },
     },
   ];
 
   const tableToolbar = (
-    <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-      <span>Click any row to inspect linked work orders and billing allocations</span>
-      <span className="font-mono tabular-nums text-ink">{subdivisions.length} unit(s)</span>
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div className="flex flex-wrap items-center gap-2 flex-1">
+        <div className="relative w-full sm:w-52">
+          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-muted" />
+          <input
+            type="text"
+            placeholder="Search name, code, lead, location..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface focus:outline-none focus:border-cobalt-700"
+          />
+        </div>
+
+        <select
+          aria-label="Filter by status"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="px-2.5 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface focus:outline-none focus:border-cobalt-700 text-ink"
+        >
+          <option value="ALL">All Statuses</option>
+          <option value="Active">Active</option>
+          <option value="Inactive">Inactive</option>
+        </select>
+
+        <select
+          aria-label="Sort business units"
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}
+          className="px-2.5 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface focus:outline-none focus:border-cobalt-700 text-ink"
+        >
+          <option value="name-asc">Name A-Z</option>
+          <option value="name-desc">Name Z-A</option>
+          <option value="works-desc">Most Work Orders</option>
+        </select>
+
+        {hasActiveFilters && (
+          <Button variant="ghost" size="sm" icon={RotateCcw} onClick={handleResetFilters}>
+            Reset
+          </Button>
+        )}
+      </div>
+      <span className="text-xs font-mono tabular-nums text-ink-muted shrink-0">
+        {filteredSubdivisions.length} unit(s)
+      </span>
     </div>
   );
 
@@ -203,13 +320,22 @@ export default function SubdivisionsPage() {
           <DataTable
             toolbar={tableToolbar}
             columns={columns}
-            data={subdivisions}
+            data={paginatedSubdivisions}
+            currentPage={currentPage}
+            totalItems={filteredSubdivisions.length}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
             selectedRowId={inspectedId}
             onRowClick={(row) => setSelectedSubdivisionId(row.id || row._id)}
-            emptyTitle="No Subdivisions Configured"
-            emptyDescription="Add a subdivision to route work orders and contractor billing."
-            emptyActionLabel="Add Subdivision"
-            onEmptyAction={handleCreateNew}
+            emptyTitle="No Subdivisions Found"
+            emptyDescription={
+              hasActiveFilters
+                ? 'No business unit matched your active search or status filter.'
+                : 'Add a subdivision to route work orders and contractor billing.'
+            }
+            emptyActionLabel={hasActiveFilters ? 'Reset Filters' : 'Add Subdivision'}
+            onEmptyAction={hasActiveFilters ? handleResetFilters : handleCreateNew}
           />
         </div>
 
@@ -330,7 +456,7 @@ export default function SubdivisionsPage() {
         title="Subdivisions Performance & Allocation Summary"
         subtitle="Commercial Project Operations & Division Directory"
         reportType="subdivisions"
-        data={subdivisions}
+        data={filteredSubdivisions}
         onExportExcel={handleExportExcel}
       />
 
@@ -339,7 +465,7 @@ export default function SubdivisionsPage() {
         onClose={() => setDeleteTargetId(null)}
         onConfirm={confirmDelete}
         title="Delete Subdivision?"
-        message="Are you sure you want to delete this subdivision? Deletion is blocked if any Work Orders remain linked."
+        message="Are you sure you want to delete this subdivision? Deletion is blocked if any Work Orders or Billing Vouchers remain linked."
         confirmText="Delete Subdivision"
       />
     </div>

@@ -6,7 +6,7 @@ import Button from '../../components/common/Button';
 import { useApp } from '../../context/AppContext';
 
 export default function AgreementModal({ isOpen, onClose, onSave, editingAgreement, initialWorkOrderId = '' }) {
-  const { workOrders } = useApp();
+  const { workOrders, agreements = [] } = useApp();
 
   const [formData, setFormData] = useState({
     agreementNumber: '',
@@ -14,7 +14,7 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
     workOrderNumber: '',
     tenderNumber: '',
     contractorName: '',
-    templateType: 'EPC Turnkey Infrastructure Contract Template',
+    templateType: 'Form F-2 (Lump Sum Contract)',
     agreementDate: new Date().toISOString().split('T')[0],
     stampDutyNumber: '',
     stampDutyAmount: '',
@@ -34,27 +34,26 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
         workOrderNumber: editingAgreement.workOrderNumber || '',
         tenderNumber: editingAgreement.tenderNumber || '',
         contractorName: editingAgreement.contractorName || '',
-        templateType: editingAgreement.templateType || 'EPC Turnkey Infrastructure Contract Template',
+        templateType: editingAgreement.templateType || 'Form F-2 (Lump Sum Contract)',
         agreementDate: editingAgreement.agreementDate || '',
         stampDutyNumber: editingAgreement.stampDutyNumber || '',
         stampDutyAmount: editingAgreement.stampDutyAmount ?? '',
         status: editingAgreement.status || 'Active',
-        clausesCount: editingAgreement.clausesCount || 36,
+        clausesCount: editingAgreement.clausesCount ?? 36,
         documentTitle: editingAgreement.documentTitle || '',
         content: editingAgreement.content || '',
       });
     } else {
-      const defaultWo =
-        (initialWorkOrderId &&
-          workOrders.find((w) => w.id === initialWorkOrderId || w._id === initialWorkOrderId)) ||
-        workOrders[0];
+      const defaultWo = initialWorkOrderId
+        ? workOrders.find((w) => w.id === initialWorkOrderId || w._id === initialWorkOrderId)
+        : null;
       setFormData({
         agreementNumber: '',
         workOrderId: defaultWo?._id || defaultWo?.id || '',
         workOrderNumber: defaultWo?.workOrderNumber || '',
         tenderNumber: defaultWo?.tenderNumber || '',
         contractorName: defaultWo?.contractorName || '',
-        templateType: 'EPC Turnkey Infrastructure Contract Template',
+        templateType: 'Form F-2 (Lump Sum Contract)',
         agreementDate: new Date().toISOString().split('T')[0],
         stampDutyNumber: '',
         stampDutyAmount: '',
@@ -65,7 +64,8 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
       });
     }
     setErrors({});
-  }, [editingAgreement, isOpen, workOrders, initialWorkOrderId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingAgreement, isOpen, initialWorkOrderId]);
 
   const handleWorkOrderSelect = (e) => {
     const selectedId = e.target.value;
@@ -76,7 +76,7 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
         workOrderId: wo._id || wo.id,
         workOrderNumber: wo.workOrderNumber,
         tenderNumber: wo.tenderNumber,
-        contractorName: wo.contractorName || 'Registered Agency',
+        contractorName: wo.contractorName || '',
         documentTitle: `Agreement for ${wo.title || wo.workOrderNumber}`,
       }));
     } else {
@@ -86,20 +86,40 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
         workOrderNumber: '',
         tenderNumber: '',
         contractorName: '',
+        documentTitle: '',
       }));
     }
   };
 
   const validate = () => {
     const errs = {};
-    if (!formData.agreementNumber.trim()) {
+    const agreementNo = formData.agreementNumber.trim();
+    const editingId = editingAgreement?.id || editingAgreement?._id;
+
+    if (!agreementNo) {
       errs.agreementNumber = 'Agreement Number is required';
+    } else {
+      const duplicate = agreements.find(
+        (a) =>
+          String(a.agreementNumber || '').trim().toLowerCase() === agreementNo.toLowerCase() &&
+          (a.id || a._id) !== editingId
+      );
+      if (duplicate) {
+        errs.agreementNumber = `Agreement Number "${agreementNo}" already exists`;
+      }
     }
+
     if (!formData.workOrderId) {
       errs.workOrderId = 'Please select a related Work Order';
     }
     if (!formData.agreementDate) {
       errs.agreementDate = 'Agreement Date is required';
+    }
+    if (formData.stampDutyAmount !== '' && (isNaN(Number(formData.stampDutyAmount)) || Number(formData.stampDutyAmount) < 0)) {
+      errs.stampDutyAmount = 'Stamp Duty Amount cannot be negative';
+    }
+    if (formData.clausesCount !== '' && (isNaN(Number(formData.clausesCount)) || Number(formData.clausesCount) < 1)) {
+      errs.clausesCount = 'Clauses count must be at least 1';
     }
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -110,11 +130,23 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
     if (!validate()) return;
     onSave({
       ...formData,
+      agreementNumber: formData.agreementNumber.trim(),
+      stampDutyNumber: formData.stampDutyNumber.trim(),
       stampDutyAmount: Number(formData.stampDutyAmount) || 0,
       clausesCount: Number(formData.clausesCount) || 1,
     });
     onClose();
   };
+
+  const templateOptions = [
+    { value: 'Form F-2 (Lump Sum Contract)', label: 'Form F-2 (Lump Sum Contract)' },
+    { value: 'Form B-1 (Item Rate Contract)', label: 'Form B-1 (Item Rate Contract)' },
+    { value: 'EPC Turnkey Infrastructure Contract', label: 'EPC Turnkey Infrastructure Contract' },
+    { value: 'Minor Repair & Maintenance Agreement', label: 'Minor Maintenance Agreement' },
+  ];
+  if (formData.templateType && !templateOptions.some((o) => o.value === formData.templateType)) {
+    templateOptions.push({ value: formData.templateType, label: formData.templateType });
+  }
 
   return (
     <Modal
@@ -149,7 +181,7 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
           >
             <option value="">-- Choose Work Order to Bind Agreement --</option>
             {workOrders.map((wo) => (
-              <option key={wo.id} value={wo.id}>
+              <option key={wo.id || wo._id} value={wo.id || wo._id}>
                 {wo.workOrderNumber} | Tender: {wo.tenderNumber} - {wo.title || 'Work'}
               </option>
             ))}
@@ -188,12 +220,7 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
             name="templateType"
             value={formData.templateType}
             onChange={(e) => setFormData({ ...formData, templateType: e.target.value })}
-            options={[
-              { value: 'EPC Turnkey Infrastructure Contract Template', label: 'EPC Turnkey Infrastructure Contract Template' },
-              { value: 'Standard Item Rate Agreement Form', label: 'Standard Item Rate Agreement Form' },
-              { value: 'Lump Sum Commercial Contract Agreement', label: 'Lump Sum Commercial Contract Agreement' },
-              { value: 'Minor Repair & Maintenance Agreement', label: 'Minor Maintenance Agreement' },
-            ]}
+            options={templateOptions}
           />
 
           <Input
@@ -207,8 +234,8 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
           />
         </div>
 
-        {/* Stamp Duty & Document Meta */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        {/* Stamp Duty, Status & Clauses Meta */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           <Input
             label="E-Stamp Duty Certificate No."
             name="stampDutyNumber"
@@ -221,9 +248,21 @@ export default function AgreementModal({ isOpen, onClose, onSave, editingAgreeme
             label="Stamp Duty Amount"
             name="stampDutyAmount"
             type="number"
+            step="0.01"
             prefix="₹"
             value={formData.stampDutyAmount}
             onChange={(e) => setFormData({ ...formData, stampDutyAmount: e.target.value })}
+            error={errors.stampDutyAmount}
+          />
+
+          <Input
+            label="Clauses Count"
+            name="clausesCount"
+            type="number"
+            min="1"
+            value={formData.clausesCount}
+            onChange={(e) => setFormData({ ...formData, clausesCount: e.target.value })}
+            error={errors.clausesCount}
           />
 
           <Select

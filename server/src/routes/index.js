@@ -13,7 +13,7 @@ const router = express.Router();
 // Authentication and session endpoints (publicly accessible)
 router.use('/auth', authRoutes);
 
-// Protected Government Works Business Endpoints (Strictly require authenticated session)
+// Protected Works & Contract Management Business Endpoints
 router.use('/financial-years', requireAuth, financialYearRoutes);
 router.use('/work-orders', requireAuth, workOrderRoutes);
 router.use('/agreements', requireAuth, agreementRoutes);

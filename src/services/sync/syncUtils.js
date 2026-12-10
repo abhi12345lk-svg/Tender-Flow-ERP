@@ -28,7 +28,10 @@ export const MODULE_CONFIG = {
       'tenderNumber',
       'title',
       'contractorName',
+      'workOrderDate',
       'workOrderAmount',
+      'emdAmount',
+      'sdAmount',
       'status',
       'td',
       'emdNumber',
@@ -61,7 +64,10 @@ export const MODULE_CONFIG = {
     repoRef: 'billing',
     compareFields: [
       'invoiceNumber',
+      'billType',
       'invoiceDate',
+      'dateOfCompletion',
+      'dateOfHandover',
       'contractorName',
       'amount',
       'gstRate',
@@ -79,6 +85,7 @@ export const MODULE_CONFIG = {
     repoRef: 'fmdSd',
     compareFields: [
       'tenderNumber',
+      'tenderTitle',
       'contractorName',
       'fmdStatus',
       'sdAmount',
@@ -86,7 +93,14 @@ export const MODULE_CONFIG = {
       'instrumentType',
       'bankName',
       'instrumentReference',
+      'issueDate',
       'validityDate',
+      'releaseOrderNumber',
+      'releaseApprovalDate',
+      'releaseApprovingAuthority',
+      'dlpClearanceStatus',
+      'finalBillPassed',
+      'noDuesCertificate',
     ],
   },
 };
@@ -94,18 +108,26 @@ export const MODULE_CONFIG = {
 // Normalize a MongoDB document for clean comparison against Dexie records
 export const normalizeRemoteDoc = (doc) => {
   if (!doc) return doc;
+  const normalizedCompletion = doc.dateOfCompletion || doc.completionDate;
+  const normalizedHandover = doc.dateOfHandover || doc.handoverDate;
   return {
     ...doc,
     _id: doc._id ? doc._id.toString() : undefined,
     id: doc.id || (doc._id ? doc._id.toString() : undefined),
-    startDate: doc.startDate ? doc.startDate.split('T')[0] : doc.startDate,
-    endDate: doc.endDate ? doc.endDate.split('T')[0] : doc.endDate,
-    workOrderDate: doc.workOrderDate ? doc.workOrderDate.split('T')[0] : doc.workOrderDate,
-    invoiceDate: doc.invoiceDate ? doc.invoiceDate.split('T')[0] : doc.invoiceDate,
-    agreementDate: doc.agreementDate ? doc.agreementDate.split('T')[0] : doc.agreementDate,
-    validityDate: doc.validityDate ? doc.validityDate.split('T')[0] : doc.validityDate,
+    startDate: doc.startDate ? String(doc.startDate).split('T')[0] : doc.startDate,
+    endDate: doc.endDate ? String(doc.endDate).split('T')[0] : doc.endDate,
+    workOrderDate: doc.workOrderDate ? String(doc.workOrderDate).split('T')[0] : doc.workOrderDate,
+    invoiceDate: doc.invoiceDate ? String(doc.invoiceDate).split('T')[0] : doc.invoiceDate,
+    dateOfCompletion: normalizedCompletion ? String(normalizedCompletion).split('T')[0] : normalizedCompletion,
+    completionDate: normalizedCompletion ? String(normalizedCompletion).split('T')[0] : normalizedCompletion,
+    dateOfHandover: normalizedHandover ? String(normalizedHandover).split('T')[0] : normalizedHandover,
+    handoverDate: normalizedHandover ? String(normalizedHandover).split('T')[0] : normalizedHandover,
+    agreementDate: doc.agreementDate ? String(doc.agreementDate).split('T')[0] : doc.agreementDate,
+    issueDate: doc.issueDate ? String(doc.issueDate).split('T')[0] : doc.issueDate,
+    validityDate: doc.validityDate ? String(doc.validityDate).split('T')[0] : doc.validityDate,
+    releaseApprovalDate: doc.releaseApprovalDate ? String(doc.releaseApprovalDate).split('T')[0] : doc.releaseApprovalDate,
     stipulatedDateOfCompletion: doc.stipulatedDateOfCompletion
-      ? doc.stipulatedDateOfCompletion.split('T')[0]
+      ? String(doc.stipulatedDateOfCompletion).split('T')[0]
       : doc.stipulatedDateOfCompletion,
   };
 };

@@ -523,4 +523,421 @@ describe('TenderFlow ERP Backend API Test Suite', () => {
       assert.strictEqual(res.body.data.uploadedDocuments.length, 0);
     });
   });
+
+  // 11. Multi-Role RBAC & Authorization Tests
+  describe('Multi-Role RBAC Enforcement (4 Roles)', () => {
+    let eeToken = '';
+    let daToken = '';
+    let aeToken = '';
+    let aeBillId = '';
+
+    before(async () => {
+      await User.create([
+        {
+          name: 'Exec Engineer Test',
+          email: 'ee.test@tenderflow.local',
+          password: 'Password12345!',
+          role: 'Executive Engineer',
+        },
+        {
+          name: 'Div Accountant Test',
+          email: 'da.test@tenderflow.local',
+          password: 'Password12345!',
+          role: 'Divisional Accountant',
+        },
+        {
+          name: 'Asst Engineer Test',
+          email: 'ae.test@tenderflow.local',
+          password: 'Password12345!',
+          role: 'Assistant Engineer',
+        },
+      ]);
+
+      const [eeRes, daRes, aeRes] = await Promise.all([
+        request(app).post('/api/v1/auth/login').send({ email: 'ee.test@tenderflow.local', password: 'Password12345!' }),
+        request(app).post('/api/v1/auth/login').send({ email: 'da.test@tenderflow.local', password: 'Password12345!' }),
+        request(app).post('/api/v1/auth/login').send({ email: 'ae.test@tenderflow.local', password: 'Password12345!' }),
+      ]);
+
+      eeToken = eeRes.body.data.token;
+      daToken = daRes.body.data.token;
+      aeToken = aeRes.body.data.token;
+    });
+
+    it('should reject unauthenticated requests and invalid ObjectIds properly', async () => {
+      const unauth = await request(app).get('/api/v1/work-orders');
+      assert.strictEqual(unauth.statusCode, 401);
+
+      const invalidId = await request(app)
+        .get('/api/v1/work-orders/not-a-valid-object-id')
+        .set('Authorization', `Bearer ${authToken}`);
+      assert.strictEqual(invalidId.statusCode, 400);
+    });
+
+    it('should restrict Assistant Engineer from deleting WOs, mutating FY/Subdivisions, passing bills, and releasing FMD', async () => {
+      const wo = await WorkOrder.findOne();
+
+      const fyAttempt = await request(app)
+        .post('/api/v1/financial-years')
+        .set('Authorization', `Bearer ${aeToken}`)
+        .send({ label: '2028-2029', startDate: '2028-04-01', endDate: '2029-03-31', status: 'Upcoming' });
+      assert.strictEqual(fyAttempt.statusCode, 403);
+
+      const woDeleteAttempt = await request(app)
+        .delete(`/api/v1/work-orders/${wo._id}`)
+        .set('Authorization', `Bearer ${aeToken}`);
+      assert.strictEqual(woDeleteAttempt.statusCode, 403);
+
+      const billPassAttempt = await request(app)
+        .post('/api/v1/billing')
+        .set('Authorization', `Bearer ${aeToken}`)
+        .send({
+          workOrder: wo._id.toString(),
+          workOrderNumber: wo.workOrderNumber,
+          invoiceNumber: 'AE-PASS-DENIED-01',
+          invoiceDate: '2024-07-01',
+          amount: 50000,
+          gstRate: 18,
+          status: 'Passed',
+        });
+      assert.strictEqual(billPassAttempt.statusCode, 403);
+
+      // AE can create a Submitted bill
+      const billCreate = await request(app)
+        .post('/api/v1/billing')
+        .set('Authorization', `Bearer ${aeToken}`)
+        .send({
+          workOrder: wo._id.toString(),
+          workOrderNumber: wo.workOrderNumber,
+          invoiceNumber: 'AE-SUB-01',
+          invoiceDate: '2024-07-02',
+          amount: 50000,
+          gstRate: 18,
+          status: 'Submitted',
+        });
+      assert.strictEqual(billCreate.statusCode, 201);
+      aeBillId = billCreate.body.data._id;
+
+      // AE cannot release FMD
+      const fmdReleaseAttempt = await request(app)
+        .post('/api/v1/fmd-sd')
+        .set('Authorization', `Bearer ${aeToken}`)
+        .send({
+          tenderNumber: 'TN-AE-REL',
+          tenderTitle: 'AE Attempt Release',
+          fmdStatus: 'Released',
+          releaseOrderNumber: 'RO-999',
+          releaseApprovalDate: '2024-07-10',
+          releaseApprovingAuthority: 'AE',
+          dlpClearanceStatus: true,
+        });
+      assert.strictEqual(fmdReleaseAttempt.statusCode, 403);
+    });
+
+    it('should allow Divisional Accountant to pass bills and block FY/Subdivision Admin deletes for EE', async () => {
+      const fy = await FinancialYear.findOne();
+      const eeFyDelete = await request(app)
+        .delete(`/api/v1/financial-years/${fy._id}`)
+        .set('Authorization', `Bearer ${eeToken}`);
+      assert.strictEqual(eeFyDelete.statusCode, 403);
+
+      const daWoCreate = await request(app)
+        .post('/api/v1/work-orders')
+        .set('Authorization', `Bearer ${daToken}`)
+        .send({
+          tenderNumber: 'TN-DA-01',
+          workOrderNumber: 'WO-DA-01',
+          workOrderDate: '2024-07-05',
+          workOrderAmount: 100000,
+          financialYear: '2024-2025',
+        });
+      assert.strictEqual(daWoCreate.statusCode, 403);
+
+      const daPassBill = await request(app)
+        .patch(`/api/v1/billing/${aeBillId}`)
+        .set('Authorization', `Bearer ${daToken}`)
+        .send({ status: 'Passed' });
+      assert.strictEqual(daPassBill.statusCode, 200);
+      assert.strictEqual(daPassBill.body.data.status, 'Passed');
+
+      // Cleanup AE test bill via DA
+      const cleanup = await request(app)
+        .delete(`/api/v1/billing/${aeBillId}`)
+        .set('Authorization', `Bearer ${daToken}`);
+      assert.strictEqual(cleanup.statusCode, 200);
+    });
+  });
+
+  // 12. Billing Authoritative Server Recalculation, 0% GST, GST TDS & Exemptions
+  describe('Billing Integrity & Financial Rules (/api/v1/billing)', () => {
+    it('should ignore spoofed frontend totals and preserve 0% GST, Final Bill type, GST TDS, and exemptions', async () => {
+      const wo = await WorkOrder.findOne();
+
+      // Test tampered gross/net + applyGstTds: true + sdAmountExempt: true
+      const res = await request(app)
+        .post('/api/v1/billing')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          workOrder: wo._id.toString(),
+          workOrderNumber: wo.workOrderNumber,
+          billType: 'Final Bill',
+          invoiceNumber: 'FB-TAMPER-01',
+          invoiceDate: '2024-08-01',
+          dateOfCompletion: '2024-07-25',
+          dateOfHandover: '2024-07-30',
+          amount: 300000,
+          gstRate: 0, // 0% exempt GST
+          totalAmount: 999999, // Tampered!
+          totalDeductions: 1, // Tampered!
+          netPayable: 999998, // Tampered!
+          deductions: {
+            sdAmountExempt: true, // Should become 0 despite 5% default
+            applyGstTds: true, // Should compute 2% = 6000
+            royalty: 1000,
+            penalty: 500,
+          },
+          status: 'Submitted',
+        });
+
+      assert.strictEqual(res.statusCode, 201);
+      const b = res.body.data;
+      assert.strictEqual(b.billType, 'Final Bill');
+      assert.strictEqual(b.gstRate, 0);
+      assert.strictEqual(b.gstAmount, 0);
+      assert.strictEqual(b.cgst, 0);
+      assert.strictEqual(b.sgst, 0);
+      assert.strictEqual(b.totalAmount, 300000);
+      assert.strictEqual(b.deductions.sdAmount, 0);
+      assert.strictEqual(b.deductions.tdsAmount, 6000); // 2% of 300000
+      assert.strictEqual(b.deductions.labourCess, 3000); // 1% of 300000
+      assert.strictEqual(b.deductions.gstTdsAmount, 6000); // 2% of 300000
+      assert.strictEqual(b.deductions.royalty, 1000);
+      assert.strictEqual(b.deductions.penalty, 500);
+      assert.strictEqual(b.totalDeductions, 16500);
+      assert.strictEqual(b.netPayable, 283500);
+
+      // Clean up test bill
+      await request(app).delete(`/api/v1/billing/${b._id}`).set('Authorization', `Bearer ${authToken}`);
+    });
+
+    it('should reject handoverDate earlier than completionDate and clamp negative netPayable to 0', async () => {
+      const wo = await WorkOrder.findOne();
+      const badDates = await request(app)
+        .post('/api/v1/billing')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          workOrder: wo._id.toString(),
+          workOrderNumber: wo.workOrderNumber,
+          invoiceNumber: 'INV-BAD-DATE',
+          invoiceDate: '2024-08-05',
+          dateOfCompletion: '2024-08-10',
+          dateOfHandover: '2024-08-01',
+          amount: 10000,
+          gstRate: 18,
+          status: 'Draft',
+        });
+      assert.strictEqual(badDates.statusCode, 400);
+
+      const clampRes = await request(app)
+        .post('/api/v1/billing')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          workOrder: wo._id.toString(),
+          workOrderNumber: wo.workOrderNumber,
+          invoiceNumber: 'INV-CLAMP-01',
+          invoiceDate: '2024-08-06',
+          amount: 1000,
+          gstRate: 0,
+          deductions: { penalty: 5000 },
+          status: 'Draft',
+        });
+      assert.strictEqual(clampRes.statusCode, 201);
+      assert.strictEqual(clampRes.body.data.netPayable, 0);
+      await request(app).delete(`/api/v1/billing/${clampRes.body.data._id}`).set('Authorization', `Bearer ${authToken}`);
+    });
+  });
+
+  // 13. Financial Year Boundaries, Single Active Cycle & Delete Guards
+  describe('Financial Year Boundaries & Protections', () => {
+    it('should enforce consecutive YYYY-YYYY and 1 Apr to 31 Mar boundaries', async () => {
+      const nonConsecutive = await request(app)
+        .post('/api/v1/financial-years')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ label: '2025-2027', startDate: '2025-04-01', endDate: '2027-03-31', status: 'Upcoming' });
+      assert.strictEqual(nonConsecutive.statusCode, 400);
+
+      const wrongBoundary = await request(app)
+        .post('/api/v1/financial-years')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ label: '2026-2027', startDate: '2026-01-01', endDate: '2026-12-31', status: 'Upcoming' });
+      assert.strictEqual(wrongBoundary.statusCode, 400);
+    });
+
+    it('should block deleting active FY or FY linked to work orders, and allow single active switching', async () => {
+      const fy2425 = await FinancialYear.findOne({ label: '2024-2025' });
+      const activeDel = await request(app)
+        .delete(`/api/v1/financial-years/${fy2425._id}`)
+        .set('Authorization', `Bearer ${authToken}`);
+      assert.strictEqual(activeDel.statusCode, 400);
+      assert.strictEqual(activeDel.body.error, 'ActiveFYCannotBeDeleted');
+
+      // Create another FY 2027-2028, switch active, verify 2024-2025 became Closed, switch back & delete 2027-2028
+      const created = await request(app)
+        .post('/api/v1/financial-years')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ label: '2027-2028', startDate: '2027-04-01', endDate: '2028-03-31', status: 'Active' });
+      assert.strictEqual(created.statusCode, 201);
+      const fy2728Id = created.body.data._id;
+
+      const oldReloaded = await FinancialYear.findById(fy2425._id);
+      assert.strictEqual(oldReloaded.isCurrent, false);
+      assert.strictEqual(oldReloaded.status, 'Closed');
+
+      // Delete linked inactive FY 2024-2025 -> still blocked by linked WorkOrder!
+      const linkedDel = await request(app)
+        .delete(`/api/v1/financial-years/${fy2425._id}`)
+        .set('Authorization', `Bearer ${authToken}`);
+      assert.strictEqual(linkedDel.statusCode, 400);
+      assert.strictEqual(linkedDel.body.error, 'HasAssociatedRecords');
+
+      // Restore 2024-2025 active and safely remove unused 2027-2028
+      await request(app).patch(`/api/v1/financial-years/${fy2425._id}/set-active`).set('Authorization', `Bearer ${authToken}`);
+      const cleanDel = await request(app)
+        .delete(`/api/v1/financial-years/${fy2728Id}`)
+        .set('Authorization', `Bearer ${authToken}`);
+      assert.strictEqual(cleanDel.statusCode, 200);
+    });
+  });
+
+  // 14. Work Order Amendments, Baseline Preservation & Delete Guards + FMD Release Gate
+  describe('Amendments, Delete Integrity & FMD Release Gate', () => {
+    it('should preserve immutable Work Order baseline when amendments are recorded and block parent delete when FMD/Bills/Agreements exist', async () => {
+      const wo = await WorkOrder.findOne();
+      const origAmt = wo.originalSanctionedAmount ?? wo.workOrderAmount;
+
+      const patchRes = await request(app)
+        .patch(`/api/v1/work-orders/${wo._id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          originalSanctionedAmount: origAmt + 500000, // Try mutating original baseline
+          amendments: [
+            {
+              referenceNumber: 'AMD-001',
+              amendmentDate: '2024-09-01',
+              reason: 'Additional foundation work',
+              proposedAmount: origAmt + 250000,
+              variationAmount: 250000,
+              status: 'Pending Departmental Approval',
+            },
+          ],
+        });
+      assert.strictEqual(patchRes.statusCode, 200);
+      assert.strictEqual(patchRes.body.data.originalSanctionedAmount, origAmt);
+      assert.strictEqual(patchRes.body.data.amendments.length, 1);
+      assert.strictEqual(patchRes.body.data.amendments[0].referenceNumber, 'AMD-001');
+
+      // Attempt to delete WO with dependent Agreement / Billing / FmdSd -> 400
+      const delWo = await request(app)
+        .delete(`/api/v1/work-orders/${wo._id}`)
+        .set('Authorization', `Bearer ${authToken}`);
+      assert.strictEqual(delWo.statusCode, 400);
+      assert.strictEqual(delWo.body.error, 'HasAssociatedRecords');
+    });
+
+    it('should enforce unique Subdivision code, block delete when linked Bills exist, and reject disallowed upload MIME', async () => {
+      const existingSub = await Subdivision.findOne();
+      const dupCodeRes = await request(app)
+        .post('/api/v1/subdivisions')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          name: 'Different Unit Name',
+          code: existingSub.code.toLowerCase(),
+          status: 'Active',
+        });
+      assert.strictEqual(dupCodeRes.statusCode, 409);
+
+      const wo = await WorkOrder.findOne();
+      const billSubRes = await request(app)
+        .post('/api/v1/billing')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          workOrder: wo._id.toString(),
+          workOrderNumber: wo.workOrderNumber,
+          subdivision: existingSub._id.toString(),
+          invoiceNumber: 'INV-SUB-LINK-01',
+          invoiceDate: '2024-09-10',
+          amount: 10000,
+          gstRate: 18,
+          status: 'Draft',
+        });
+      assert.strictEqual(billSubRes.statusCode, 201);
+
+      const blockedSubDel = await request(app)
+        .delete(`/api/v1/subdivisions/${existingSub._id}`)
+        .set('Authorization', `Bearer ${authToken}`);
+      assert.strictEqual(blockedSubDel.statusCode, 400);
+
+      await request(app)
+        .delete(`/api/v1/billing/${billSubRes.body.data._id}`)
+        .set('Authorization', `Bearer ${authToken}`);
+
+      // Disallowed EXE upload to FMD custody
+      const fmd = await FmdSd.findOne();
+      const badUpload = await request(app)
+        .post(`/api/v1/fmd-sd/${fmd._id}/upload`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .attach('file', Buffer.from('MZ-fake-executable'), {
+          filename: 'malware.exe',
+          contentType: 'application/x-msdownload',
+        });
+      assert.ok(badUpload.statusCode >= 400 && badUpload.statusCode < 500);
+    });
+
+    it('should block FMD/SD Released status without complete release gate fields and reject invalid issueDate >= validityDate', async () => {
+      const blockedRel = await request(app)
+        .post('/api/v1/fmd-sd')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          tenderNumber: 'TN-GATE-01',
+          tenderTitle: 'Release Gate Check',
+          fmdStatus: 'Released',
+          releaseOrderNumber: 'RO-101',
+          dlpClearanceStatus: false, // Missing date, authority, DLP true
+        });
+      assert.strictEqual(blockedRel.statusCode, 400);
+
+      const badDateOrder = await request(app)
+        .post('/api/v1/fmd-sd')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          tenderNumber: 'TN-DATE-01',
+          tenderTitle: 'Date Order Check',
+          fmdStatus: 'Verified & Retained',
+          issueDate: '2026-06-01',
+          validityDate: '2026-05-01',
+        });
+      assert.strictEqual(badDateOrder.statusCode, 400);
+
+      const validRel = await request(app)
+        .post('/api/v1/fmd-sd')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          tenderNumber: 'TN-GATE-PASS',
+          tenderTitle: 'Valid Released Deposit',
+          fmdStatus: 'Released',
+          issueDate: '2025-04-01',
+          validityDate: '2026-04-01',
+          releaseOrderNumber: 'RO-VALID-01',
+          releaseApprovalDate: '2026-04-15',
+          releaseApprovingAuthority: 'Operations Director',
+          dlpClearanceStatus: true,
+          finalBillPassed: true,
+          noDuesCertificate: true,
+        });
+      assert.strictEqual(validRel.statusCode, 201);
+      assert.strictEqual(validRel.body.data.releaseOrderNumber, 'RO-VALID-01');
+      assert.strictEqual(validRel.body.data.dlpClearanceStatus, true);
+      await request(app).delete(`/api/v1/fmd-sd/${validRel.body.data._id}`).set('Authorization', `Bearer ${authToken}`);
+    });
+  });
 });

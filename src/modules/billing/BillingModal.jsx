@@ -9,10 +9,11 @@ import { formatCurrency, formatDate } from '../../utils/formatters';
 import { Calculator, AlertCircle, Percent, Info, ShieldAlert } from 'lucide-react';
 
 export default function BillingModal({ isOpen, onClose, onSave, editingBilling, initialWorkOrderId = '' }) {
-  const { workOrders, subdivisions } = useApp();
+  const { workOrders, subdivisions, billingList = [] } = useApp();
 
   const [formData, setFormData] = useState({
     invoiceNumber: '',
+    billType: 'RA Bill',
     invoiceDate: new Date().toISOString().split('T')[0],
     workOrderId: '',
     workOrderNumber: '',
@@ -20,6 +21,7 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
     contractorName: '',
     subdivisionId: '',
     subdivisionName: '',
+    financialYear: '',
     dateOfCompletion: '',
     dateOfHandover: '',
     amount: '', // Basic amount
@@ -32,6 +34,11 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
       royalty: '',
       penalty: '',
       gstTdsAmount: '',
+      sdAmountExempt: false,
+      tdsAmountExempt: false,
+      labourCessExempt: false,
+      gstTdsAmountExempt: false,
+      applyGstTds: false,
     },
     remarks: '',
   });
@@ -39,9 +46,11 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
   const [errors, setErrors] = useState({});
 
   useEffect(() => {
+    const activeSubs = subdivisions.filter((s) => s.status === 'Active');
     if (editingBilling) {
       setFormData({
         invoiceNumber: editingBilling.invoiceNumber || '',
+        billType: editingBilling.billType || 'RA Bill',
         invoiceDate: editingBilling.invoiceDate || '',
         workOrderId: editingBilling.workOrderId || '',
         workOrderNumber: editingBilling.workOrderNumber || '',
@@ -49,6 +58,7 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
         contractorName: editingBilling.contractorName || '',
         subdivisionId: editingBilling.subdivisionId || '',
         subdivisionName: editingBilling.subdivisionName || '',
+        financialYear: editingBilling.financialYear || '',
         dateOfCompletion: editingBilling.dateOfCompletion || '',
         dateOfHandover: editingBilling.dateOfHandover || '',
         amount: editingBilling.amount ?? '',
@@ -61,23 +71,40 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
           royalty: editingBilling.deductions?.royalty ?? '',
           penalty: editingBilling.deductions?.penalty ?? '',
           gstTdsAmount: editingBilling.deductions?.gstTdsAmount ?? '',
+          sdAmountExempt: Boolean(editingBilling.deductions?.sdAmountExempt),
+          tdsAmountExempt: Boolean(editingBilling.deductions?.tdsAmountExempt),
+          labourCessExempt: Boolean(editingBilling.deductions?.labourCessExempt),
+          gstTdsAmountExempt: Boolean(editingBilling.deductions?.gstTdsAmountExempt),
+          applyGstTds: Boolean(
+            editingBilling.deductions?.applyGstTds ||
+              (Number(editingBilling.deductions?.gstTdsAmount) > 0 &&
+                !editingBilling.deductions?.gstTdsAmountExempt)
+          ),
         },
         remarks: editingBilling.remarks || '',
       });
     } else {
-      const defaultWo =
-        (initialWorkOrderId &&
-          workOrders.find((w) => w.id === initialWorkOrderId || w._id === initialWorkOrderId)) ||
-        workOrders[0];
+      const defaultWo = initialWorkOrderId
+        ? workOrders.find((w) => w.id === initialWorkOrderId || w._id === initialWorkOrderId)
+        : null;
+      const defaultSub =
+        (defaultWo?.subdivisionId &&
+          subdivisions.find((s) => s.id === defaultWo.subdivisionId || s._id === defaultWo.subdivisionId)) ||
+        activeSubs[0] ||
+        subdivisions[0] ||
+        null;
+
       setFormData({
         invoiceNumber: '',
+        billType: 'RA Bill',
         invoiceDate: new Date().toISOString().split('T')[0],
         workOrderId: defaultWo?._id || defaultWo?.id || '',
         workOrderNumber: defaultWo?.workOrderNumber || '',
         tenderNumber: defaultWo?.tenderNumber || '',
         contractorName: defaultWo?.contractorName || '',
-        subdivisionId: defaultWo?.subdivisionId || subdivisions[0]?.id || '',
-        subdivisionName: defaultWo?.subdivisionName || subdivisions[0]?.name || '',
+        subdivisionId: defaultWo?.subdivisionId || defaultSub?.id || defaultSub?._id || '',
+        subdivisionName: defaultWo?.subdivisionName || defaultSub?.name || '',
+        financialYear: defaultWo?.financialYear || '',
         dateOfCompletion: '',
         dateOfHandover: '',
         amount: '',
@@ -90,12 +117,24 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
           royalty: '',
           penalty: '',
           gstTdsAmount: '',
+          sdAmountExempt: false,
+          tdsAmountExempt: false,
+          labourCessExempt: false,
+          gstTdsAmountExempt: false,
+          applyGstTds: false,
         },
         remarks: '',
       });
     }
     setErrors({});
-  }, [editingBilling, isOpen, workOrders, subdivisions, initialWorkOrderId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingBilling, isOpen, initialWorkOrderId]);
+
+  const selectableSubdivisions = subdivisions.filter(
+    (s) =>
+      s.status === 'Active' ||
+      (editingBilling && (s.id === formData.subdivisionId || s._id === formData.subdivisionId))
+  );
 
   const handleWorkOrderSelect = (e) => {
     const selectedId = e.target.value;
@@ -106,7 +145,7 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
         workOrderId: wo._id || wo.id,
         workOrderNumber: wo.workOrderNumber,
         tenderNumber: wo.tenderNumber,
-        contractorName: wo.contractorName || 'Registered Agency',
+        contractorName: wo.contractorName || '',
         subdivisionId: wo.subdivisionId || prev.subdivisionId,
         subdivisionName: wo.subdivisionName || prev.subdivisionName,
         financialYear: wo.financialYear || prev.financialYear || '',
@@ -118,6 +157,7 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
         workOrderNumber: '',
         tenderNumber: '',
         contractorName: '',
+        financialYear: '',
       }));
     }
   };
@@ -148,11 +188,31 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
 
   const validate = () => {
     const errs = {};
-    if (!formData.invoiceNumber.trim()) {
+    const invoiceNo = formData.invoiceNumber.trim();
+    const editingId = editingBilling?.id || editingBilling?._id;
+
+    if (!invoiceNo) {
       errs.invoiceNumber = 'Invoice Number is required';
+    } else {
+      const duplicate = billingList.find(
+        (b) =>
+          String(b.invoiceNumber || '').trim().toLowerCase() === invoiceNo.toLowerCase() &&
+          (b.id || b._id) !== editingId
+      );
+      if (duplicate) {
+        errs.invoiceNumber = `Invoice Number "${invoiceNo}" already exists`;
+      }
     }
+
     if (!formData.invoiceDate) {
       errs.invoiceDate = 'Invoice Date is required';
+    }
+    if (
+      formData.dateOfCompletion &&
+      formData.dateOfHandover &&
+      new Date(formData.dateOfHandover) < new Date(formData.dateOfCompletion)
+    ) {
+      errs.dateOfHandover = 'Handover date cannot be earlier than Completion date';
     }
     if (!formData.workOrderId) {
       errs.workOrderId = 'Please select a related Work Order';
@@ -160,9 +220,21 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
     if (formData.amount === '' || isNaN(Number(formData.amount)) || Number(formData.amount) <= 0) {
       errs.amount = 'Please enter a valid positive Bill Amount';
     }
-    if (formData.gstRate === '' || isNaN(Number(formData.gstRate)) || Number(formData.gstRate) < 0) {
-      errs.gstRate = 'Invalid GST rate';
+    if (
+      formData.gstRate === '' ||
+      isNaN(Number(formData.gstRate)) ||
+      Number(formData.gstRate) < 0 ||
+      Number(formData.gstRate) > 100
+    ) {
+      errs.gstRate = 'GST rate must be between 0% and 100%';
     }
+
+    ['sdAmount', 'tdsAmount', 'labourCess', 'gstTdsAmount', 'royalty', 'penalty'].forEach((key) => {
+      const val = formData.deductions[key];
+      if (val !== '' && val !== null && val !== undefined && Number(val) < 0) {
+        errs[key] = 'Amount cannot be negative';
+      }
+    });
 
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -174,17 +246,16 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
 
     const sanitizedData = {
       ...formData,
+      invoiceNumber: formData.invoiceNumber.trim(),
+      remarks: formData.remarks.trim(),
       amount: breakdown.baseAmount,
       gstRate: breakdown.gstRate,
       gstAmount: breakdown.gstAmount,
+      cgst: breakdown.cgst,
+      sgst: breakdown.sgst,
       totalAmount: breakdown.totalAmount,
       deductions: {
-        sdAmount: breakdown.deductions.sdAmount,
-        tdsAmount: breakdown.deductions.tdsAmount,
-        labourCess: breakdown.deductions.labourCess,
-        royalty: breakdown.deductions.royalty,
-        penalty: breakdown.deductions.penalty,
-        gstTdsAmount: breakdown.deductions.gstTdsAmount,
+        ...breakdown.deductions,
       },
       totalDeductions: breakdown.totalDeductions,
       netPayable: breakdown.netPayable,
@@ -228,7 +299,7 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
             >
               <option value="">-- Select Sanctioned Work Order --</option>
               {workOrders.map((wo) => (
-                <option key={wo.id} value={wo.id}>
+                <option key={wo.id || wo._id} value={wo.id || wo._id}>
                   {wo.workOrderNumber} | {wo.tenderNumber} - {wo.title || 'Work'}
                 </option>
               ))}
@@ -241,53 +312,69 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
             name="subdivisionId"
             value={formData.subdivisionId}
             onChange={handleSubdivisionChange}
-            options={subdivisions.map((s) => ({
-              value: s.id,
-              label: s.name,
+            options={selectableSubdivisions.map((s) => ({
+              value: s.id || s._id,
+              label: s.status === 'Active' ? s.name : `${s.name} (Inactive)`,
             }))}
             placeholder="Select Business Unit"
           />
         </div>
 
         {/* Invoice Identifiers and Dates */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <Input
-            label="Invoice Number"
-            name="invoiceNumber"
-            value={formData.invoiceNumber}
-            onChange={(e) => setFormData({ ...formData, invoiceNumber: e.target.value })}
-            required
-            error={errors.invoiceNumber}
-            placeholder="Enter invoice / bill reference number"
-          />
+        <div className="space-y-3 sm:space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+            <Input
+              label="Invoice Number"
+              name="invoiceNumber"
+              value={formData.invoiceNumber}
+              onChange={(e) => setFormData({ ...formData, invoiceNumber: e.target.value })}
+              required
+              error={errors.invoiceNumber}
+              placeholder="Enter invoice / bill reference number"
+            />
 
-          <Input
-            label="Invoice Date"
-            name="invoiceDate"
-            type="date"
-            value={formData.invoiceDate}
-            onChange={(e) => setFormData({ ...formData, invoiceDate: e.target.value })}
-            required
-            error={errors.invoiceDate}
-          />
+            <Select
+              label="Bill Category"
+              name="billType"
+              value={formData.billType}
+              onChange={(e) => setFormData({ ...formData, billType: e.target.value })}
+              options={[
+                { value: 'RA Bill', label: 'RA Bill (Running Account)' },
+                { value: 'Final Bill', label: 'Final Bill' },
+              ]}
+            />
 
-          <Input
-            label="Date of Completion"
-            name="dateOfCompletion"
-            type="date"
-            value={formData.dateOfCompletion}
-            onChange={(e) => setFormData({ ...formData, dateOfCompletion: e.target.value })}
-            helperText="Site measurement date"
-          />
+            <Input
+              label="Invoice Date"
+              name="invoiceDate"
+              type="date"
+              value={formData.invoiceDate}
+              onChange={(e) => setFormData({ ...formData, invoiceDate: e.target.value })}
+              required
+              error={errors.invoiceDate}
+            />
+          </div>
 
-          <Input
-            label="Date of Handover"
-            name="dateOfHandover"
-            type="date"
-            value={formData.dateOfHandover}
-            onChange={(e) => setFormData({ ...formData, dateOfHandover: e.target.value })}
-            helperText="Site completion handover"
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+            <Input
+              label="Date of Completion"
+              name="dateOfCompletion"
+              type="date"
+              value={formData.dateOfCompletion}
+              onChange={(e) => setFormData({ ...formData, dateOfCompletion: e.target.value })}
+              helperText="Site measurement date"
+            />
+
+            <Input
+              label="Date of Handover"
+              name="dateOfHandover"
+              type="date"
+              value={formData.dateOfHandover}
+              onChange={(e) => setFormData({ ...formData, dateOfHandover: e.target.value })}
+              error={errors.dateOfHandover}
+              helperText="Site completion handover"
+            />
+          </div>
         </div>
 
         {/* Amount, GST, and Total Calculation */}
@@ -355,90 +442,143 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
             <div>
-              <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center justify-between gap-2 mb-1">
                 <span className="text-xs font-medium text-ink-secondary">
                   SD Retention ({DEFAULT_BILLING_RATES.sd.defaultRate}% on Base)
                 </span>
-                {deductionBreakdown.sd.isOverridden && (
-                  <span className="text-[10px] font-medium text-[#804E0D] bg-[#FCF6E8] border border-[#EBDAAD] px-1.5 py-0.5 rounded">
-                    Override
-                  </span>
-                )}
+                <label className="inline-flex items-center gap-1 text-[10.5px] text-ink-muted cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(formData.deductions.sdAmountExempt)}
+                    onChange={(e) => handleDeductionChange('sdAmountExempt', e.target.checked)}
+                    className="rounded border-hairline-strong text-cobalt-700"
+                  />
+                  Exempt
+                </label>
               </div>
               <Input
                 name="sdAmount"
                 type="number"
+                step="0.01"
                 prefix="₹"
-                placeholder={`Auto: ${formatCurrency(deductionBreakdown.sd.computedAmount)}`}
-                value={formData.deductions.sdAmount}
+                disabled={Boolean(formData.deductions.sdAmountExempt)}
+                placeholder={
+                  formData.deductions.sdAmountExempt
+                    ? 'Exempt (₹0.00)'
+                    : `Auto: ${formatCurrency(deductionBreakdown.sd.computedAmount)}`
+                }
+                value={formData.deductions.sdAmountExempt ? '' : formData.deductions.sdAmount}
                 onChange={(e) => handleDeductionChange('sdAmount', e.target.value)}
-                helperText={`Standard: ${DEFAULT_BILLING_RATES.sd.defaultRate}% on base (₹${formatCurrency(deductionBreakdown.sd.computedAmount)})`}
+                error={errors.sdAmount}
+                helperText={`Applied: ${formatCurrency(deductionBreakdown.sd.appliedAmount)}${deductionBreakdown.sd.isOverridden ? ' (Manual)' : ''}`}
               />
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center justify-between gap-2 mb-1">
                 <span className="text-xs font-medium text-ink-secondary">
                   IT-TDS ({DEFAULT_BILLING_RATES.itTds.defaultRate}% on Base)
                 </span>
-                {deductionBreakdown.itTds.isOverridden && (
-                  <span className="text-[10px] font-medium text-[#804E0D] bg-[#FCF6E8] border border-[#EBDAAD] px-1.5 py-0.5 rounded">
-                    Override
-                  </span>
-                )}
+                <label className="inline-flex items-center gap-1 text-[10.5px] text-ink-muted cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(formData.deductions.tdsAmountExempt)}
+                    onChange={(e) => handleDeductionChange('tdsAmountExempt', e.target.checked)}
+                    className="rounded border-hairline-strong text-cobalt-700"
+                  />
+                  Exempt
+                </label>
               </div>
               <Input
                 name="tdsAmount"
                 type="number"
+                step="0.01"
                 prefix="₹"
-                placeholder={`Auto: ${formatCurrency(deductionBreakdown.itTds.computedAmount)}`}
-                value={formData.deductions.tdsAmount}
+                disabled={Boolean(formData.deductions.tdsAmountExempt)}
+                placeholder={
+                  formData.deductions.tdsAmountExempt
+                    ? 'Exempt (₹0.00)'
+                    : `Auto: ${formatCurrency(deductionBreakdown.itTds.computedAmount)}`
+                }
+                value={formData.deductions.tdsAmountExempt ? '' : formData.deductions.tdsAmount}
                 onChange={(e) => handleDeductionChange('tdsAmount', e.target.value)}
-                helperText={`Sec 194C: ${DEFAULT_BILLING_RATES.itTds.defaultRate}% on base (₹${formatCurrency(deductionBreakdown.itTds.computedAmount)})`}
+                error={errors.tdsAmount}
+                helperText={`Sec 194C: ${formatCurrency(deductionBreakdown.itTds.appliedAmount)}${deductionBreakdown.itTds.isOverridden ? ' (Manual)' : ''}`}
               />
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center justify-between gap-2 mb-1">
                 <span className="text-xs font-medium text-ink-secondary">
                   Labour Cess ({DEFAULT_BILLING_RATES.labourCess.defaultRate}% on Base)
                 </span>
-                {deductionBreakdown.labourCess.isOverridden && (
-                  <span className="text-[10px] font-medium text-[#804E0D] bg-[#FCF6E8] border border-[#EBDAAD] px-1.5 py-0.5 rounded">
-                    Override
-                  </span>
-                )}
+                <label className="inline-flex items-center gap-1 text-[10.5px] text-ink-muted cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(formData.deductions.labourCessExempt)}
+                    onChange={(e) => handleDeductionChange('labourCessExempt', e.target.checked)}
+                    className="rounded border-hairline-strong text-cobalt-700"
+                  />
+                  Exempt
+                </label>
               </div>
               <Input
                 name="labourCess"
                 type="number"
+                step="0.01"
                 prefix="₹"
-                placeholder={`Auto: ${formatCurrency(deductionBreakdown.labourCess.computedAmount)}`}
-                value={formData.deductions.labourCess}
+                disabled={Boolean(formData.deductions.labourCessExempt)}
+                placeholder={
+                  formData.deductions.labourCessExempt
+                    ? 'Exempt (₹0.00)'
+                    : `Auto: ${formatCurrency(deductionBreakdown.labourCess.computedAmount)}`
+                }
+                value={formData.deductions.labourCessExempt ? '' : formData.deductions.labourCess}
                 onChange={(e) => handleDeductionChange('labourCess', e.target.value)}
-                helperText={`BOCW: ${DEFAULT_BILLING_RATES.labourCess.defaultRate}% on base (₹${formatCurrency(deductionBreakdown.labourCess.computedAmount)})`}
+                error={errors.labourCess}
+                helperText={`BOCW: ${formatCurrency(deductionBreakdown.labourCess.appliedAmount)}${deductionBreakdown.labourCess.isOverridden ? ' (Manual)' : ''}`}
               />
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center justify-between gap-2 mb-1">
                 <span className="text-xs font-medium text-ink-secondary">
-                  GST TDS ({DEFAULT_BILLING_RATES.gstTds.defaultRate}% on Base)
+                  GST TDS (Sec 51)
                 </span>
-                {deductionBreakdown.gstTds.isOverridden && (
-                  <span className="text-[10px] font-medium text-[#804E0D] bg-[#FCF6E8] border border-[#EBDAAD] px-1.5 py-0.5 rounded">
-                    Override
-                  </span>
-                )}
+                <label className="inline-flex items-center gap-1 text-[10.5px] text-ink-muted cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(formData.deductions.applyGstTds) && !formData.deductions.gstTdsAmountExempt}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setFormData((prev) => ({
+                        ...prev,
+                        deductions: {
+                          ...prev.deductions,
+                          applyGstTds: checked,
+                          gstTdsAmountExempt: !checked ? false : prev.deductions.gstTdsAmountExempt,
+                        },
+                      }));
+                    }}
+                    className="rounded border-hairline-strong text-cobalt-700"
+                  />
+                  Apply 2%
+                </label>
               </div>
               <Input
                 name="gstTdsAmount"
                 type="number"
+                step="0.01"
                 prefix="₹"
-                placeholder="Optional (Contract > ₹2.5L)"
+                placeholder={
+                  formData.deductions.applyGstTds
+                    ? `Auto: ${formatCurrency(deductionBreakdown.gstTds.computedAmount)}`
+                    : 'Optional (> ₹2.5L)'
+                }
                 value={formData.deductions.gstTdsAmount}
                 onChange={(e) => handleDeductionChange('gstTdsAmount', e.target.value)}
-                helperText={`Sec 51: ${DEFAULT_BILLING_RATES.gstTds.defaultRate}% on base if applicable`}
+                error={errors.gstTdsAmount}
+                helperText={`Applied: ${formatCurrency(deductionBreakdown.gstTds.appliedAmount)}`}
               />
             </div>
 
@@ -450,10 +590,12 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
               <Input
                 name="royalty"
                 type="number"
+                step="0.01"
                 prefix="₹"
                 placeholder="0.00"
                 value={formData.deductions.royalty}
                 onChange={(e) => handleDeductionChange('royalty', e.target.value)}
+                error={errors.royalty}
                 helperText="Seigniorage per contract schedule"
               />
             </div>
@@ -466,10 +608,12 @@ export default function BillingModal({ isOpen, onClose, onSave, editingBilling, 
               <Input
                 name="penalty"
                 type="number"
+                step="0.01"
                 prefix="₹"
                 placeholder="0.00"
                 value={formData.deductions.penalty}
                 onChange={(e) => handleDeductionChange('penalty', e.target.value)}
+                error={errors.penalty}
                 helperText="Liquidated damages or retention"
               />
             </div>

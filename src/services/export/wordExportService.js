@@ -327,7 +327,7 @@ export const generateAgreementDocx = async (agreement, options = {}) => {
             spacing: { after: 240 },
             children: [
               new TextRun({
-                text: `Template Reference: ${agreement.templateType || 'Standard Contract Agreement Form F-2'}`,
+                text: `Template Reference: ${agreement.templateType || 'Form F-2 (Lump Sum Contract)'}`,
                 italics: true,
                 size: 18,
                 font: 'Calibri',

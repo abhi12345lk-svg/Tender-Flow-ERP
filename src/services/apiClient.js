@@ -123,6 +123,33 @@ async function downloadBlob(endpoint, defaultFilename = 'download') {
 }
 
 /**
+ * Helper to fetch an authenticated binary document as a Blob URL for inline preview
+ */
+async function fetchViewBlobUrl(endpoint) {
+  const url = `${API_BASE_URL}${endpoint}`;
+  const headers = {};
+  const token = sessionStorage.getItem('tenderflow_token');
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const response = await fetch(url, {
+    method: 'GET',
+    headers,
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new Error(result?.message || `Document preview failed with HTTP ${response.status}`);
+  }
+
+  const blob = await response.blob();
+  const blobUrl = window.URL.createObjectURL(blob);
+  return { blobUrl, contentType: response.headers.get('content-type') || blob.type || '' };
+}
+
+/**
  * Helper to upload multipart/form-data with authorization
  */
 async function uploadFormData(endpoint, formData) {
@@ -256,6 +283,7 @@ export const api = {
       downloadBlob(`/fmd-sd/${id}/documents/${docId}/download`, filename || `Security_Doc_${docId}`),
     downloadDocx: (id, lang = 'en', filename) =>
       downloadBlob(`/fmd-sd/${id}/docx?lang=${lang}`, filename || `FMD_Security_Certificate_${id}.doc`),
+    viewDocument: (id, docId) => fetchViewBlobUrl(`/fmd-sd/${id}/documents/${docId}/view`),
     getViewUrl: (id, docId) => `${API_BASE_URL}/fmd-sd/${id}/documents/${docId}/view`,
   },
 };

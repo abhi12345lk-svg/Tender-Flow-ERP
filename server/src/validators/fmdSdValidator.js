@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
-export const fmdSdCreateSchema = z.object({
+const optionalDateString = z
+  .union([z.string(), z.null()])
+  .optional()
+  .refine((val) => !val || !isNaN(Date.parse(val)), {
+    message: 'Invalid date format',
+  });
+
+const fmdSdBaseSchema = z.object({
   tenderNumber: z.string().min(1, 'Tender Number is required'),
   tenderTitle: z.string().min(1, 'Tender Title is required'),
   workOrder: z.string().nullable().optional(),
@@ -21,7 +28,15 @@ export const fmdSdCreateSchema = z.object({
   instrumentType: z.string().optional().default('Bank Guarantee (FDR / BG)'),
   bankName: z.string().optional().default(''),
   instrumentReference: z.string().optional().default(''),
-  validityDate: z.string().nullable().optional(),
+  issueDate: optionalDateString,
+  validityDate: optionalDateString,
+  releaseOrderNumber: z.string().optional().default(''),
+  releaseApprovalDate: optionalDateString,
+  releaseApprovingAuthority: z.string().optional().default(''),
+  dlpClearanceStatus: z.boolean().optional().default(false),
+  finalBillPassed: z.boolean().optional().default(false),
+  noDuesCertificate: z.boolean().optional().default(false),
+  releaseRemarks: z.string().optional().default(''),
   language: z.enum(['en', 'hi']).optional().default('en'),
   uploadedDocuments: z
     .array(
@@ -37,4 +52,19 @@ export const fmdSdCreateSchema = z.object({
     .default([]),
 });
 
-export const fmdSdUpdateSchema = fmdSdCreateSchema.partial();
+const validateIssueAndValidityDates = (data) => {
+  if (data.issueDate && data.validityDate) {
+    return new Date(data.validityDate) > new Date(data.issueDate);
+  }
+  return true;
+};
+
+export const fmdSdCreateSchema = fmdSdBaseSchema.refine(validateIssueAndValidityDates, {
+  message: 'Expiry / validity date must be after issue date',
+  path: ['validityDate'],
+});
+
+export const fmdSdUpdateSchema = fmdSdBaseSchema.partial().refine(validateIssueAndValidityDates, {
+  message: 'Expiry / validity date must be after issue date',
+  path: ['validityDate'],
+});

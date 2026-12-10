@@ -12,13 +12,17 @@ export default function BillingDetailModal({ isOpen, onClose, billing, onEdit })
 
   const breakdown = calculateBillingBreakdown(
     billing.amount,
-    billing.gstRate || DEFAULT_BILLING_RATES.gst.defaultRate,
+    billing.gstRate ?? DEFAULT_BILLING_RATES.gst.defaultRate,
     billing.deductions || {}
   );
   const { deductionBreakdown } = breakdown;
   const totalDeductions = billing.totalDeductions ?? breakdown.totalDeductions;
   const netPayable = billing.netPayable ?? breakdown.netPayable;
   const gstAmount = billing.gstAmount ?? breakdown.gstAmount;
+  const effectiveGstRate = billing.gstRate ?? DEFAULT_BILLING_RATES.gst.defaultRate;
+  const cgstAmount = billing.cgst ?? breakdown.cgst;
+  const sgstAmount = billing.sgst ?? breakdown.sgst;
+  const billTypeLabel = billing.billType || 'RA Bill';
 
   const handlePrint = () => {
     printElement('printable-document', {
@@ -29,29 +33,43 @@ export default function BillingDetailModal({ isOpen, onClose, billing, onEdit })
   const deductionRows = [
     {
       head: 'Security Deposit (SD)',
-      basis: deductionBreakdown.sd.isOverridden ? 'Manual Override' : `${deductionBreakdown.sd.rate}% on Base`,
+      basis: deductionBreakdown.sd.isExempt
+        ? 'Exempted'
+        : deductionBreakdown.sd.isOverridden
+          ? 'Manual Override'
+          : `${deductionBreakdown.sd.rate}% on Base`,
       base: formatCurrency(deductionBreakdown.sd.baseValue),
       amount: deductionBreakdown.sd.amount,
     },
     {
       head: 'Income Tax TDS (Sec 194C)',
-      basis: deductionBreakdown.itTds.isOverridden ? 'Manual Override' : `${deductionBreakdown.itTds.rate}% on Base`,
+      basis: deductionBreakdown.itTds.isExempt
+        ? 'Exempted'
+        : deductionBreakdown.itTds.isOverridden
+          ? 'Manual Override'
+          : `${deductionBreakdown.itTds.rate}% on Base`,
       base: formatCurrency(deductionBreakdown.itTds.baseValue),
       amount: deductionBreakdown.itTds.amount,
     },
     {
       head: 'Labour Welfare Cess (BOCW)',
-      basis: deductionBreakdown.labourCess.isOverridden ? 'Manual Override' : `${deductionBreakdown.labourCess.rate}% on Base`,
+      basis: deductionBreakdown.labourCess.isExempt
+        ? 'Exempted'
+        : deductionBreakdown.labourCess.isOverridden
+          ? 'Manual Override'
+          : `${deductionBreakdown.labourCess.rate}% on Base`,
       base: formatCurrency(deductionBreakdown.labourCess.baseValue),
       amount: deductionBreakdown.labourCess.amount,
     },
     {
       head: 'GST TDS (Sec 51 CGST)',
-      basis: deductionBreakdown.gstTds.isOverridden
-        ? 'Manual Override'
-        : deductionBreakdown.gstTds.amount > 0
-        ? `${deductionBreakdown.gstTds.rate}% on Base`
-        : 'Not Applied',
+      basis: deductionBreakdown.gstTds.isExempt
+        ? 'Exempted'
+        : deductionBreakdown.gstTds.isOverridden
+          ? 'Manual Override'
+          : deductionBreakdown.gstTds.amount > 0
+            ? `${deductionBreakdown.gstTds.rate}% on Base`
+            : 'Not Applied',
       base: formatCurrency(deductionBreakdown.gstTds.baseValue),
       amount: deductionBreakdown.gstTds.amount,
     },
@@ -111,7 +129,12 @@ export default function BillingDetailModal({ isOpen, onClose, billing, onEdit })
             <span className="text-[11px] text-ink-muted block">Contractor / Vendor</span>
             <span className="text-[15px] font-semibold text-ink">{billing.contractorName}</span>
           </div>
-          <Badge variant={billing.status}>{billing.status}</Badge>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-mono px-2 py-0.5 rounded border border-hairline bg-surface-subtle text-ink-secondary">
+              {billTypeLabel}
+            </span>
+            <Badge variant={billing.status}>{billing.status}</Badge>
+          </div>
         </div>
 
         <dl className="grid grid-cols-2 sm:grid-cols-4 border border-hairline rounded-lg divide-x divide-y sm:divide-y-0 divide-hairline bg-surface">
@@ -146,9 +169,12 @@ export default function BillingDetailModal({ isOpen, onClose, billing, onEdit })
               </span>
             </div>
             <div className="p-3.5">
-              <span className="text-[11px] text-ink-muted block">GST ({billing.gstRate || 18}%)</span>
+              <span className="text-[11px] text-ink-muted block">GST ({effectiveGstRate}%)</span>
               <span className="font-mono text-base font-semibold tabular-nums text-cobalt-700 mt-0.5 block">
                 {formatCurrency(gstAmount)}
+              </span>
+              <span className="text-[10.5px] font-mono text-ink-muted block mt-0.5">
+                CGST {formatCurrency(cgstAmount)} &middot; SGST {formatCurrency(sgstAmount)}
               </span>
             </div>
             <div className="p-3.5">
@@ -224,6 +250,8 @@ export default function BillingDetailModal({ isOpen, onClose, billing, onEdit })
           <div className="flex justify-center gap-4 text-[10px] text-slate-500 mt-1 font-mono">
             <span>Invoice Ref: {billing.invoiceNumber}</span>
             <span>&middot;</span>
+            <span>Type: {billTypeLabel}</span>
+            <span>&middot;</span>
             <span>Work Order: {billing.workOrderNumber}</span>
             <span>&middot;</span>
             <span>Tender: {billing.tenderNumber}</span>
@@ -250,8 +278,10 @@ export default function BillingDetailModal({ isOpen, onClose, billing, onEdit })
                 <td className="p-2 font-mono font-bold text-right text-slate-900">{formatCurrency(billing.amount)}</td>
               </tr>
               <tr>
-                <td className="p-2 text-slate-600">Goods and Services Tax GST ({billing.gstRate || 18}%):</td>
-                <td className="p-2 font-mono font-bold text-right text-blue-700">{formatCurrency(gstAmount)}</td>
+                <td className="p-2 text-slate-600">Goods and Services Tax GST ({effectiveGstRate}%):</td>
+                <td className="p-2 font-mono font-bold text-right text-blue-700">
+                  {formatCurrency(gstAmount)} (CGST {formatCurrency(cgstAmount)} + SGST {formatCurrency(sgstAmount)})
+                </td>
               </tr>
               <tr className="bg-slate-50 font-bold">
                 <td className="p-2 text-slate-800 uppercase">Gross Bill Amount (Basic + GST):</td>

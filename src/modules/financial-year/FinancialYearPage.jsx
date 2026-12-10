@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Plus, Search, Edit2, Trash2, Printer, FileSpreadsheet, ArrowUpRight } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Plus, Search, Edit2, Trash2, Printer, FileSpreadsheet, RotateCcw } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import DataTable from '../../components/common/DataTable';
@@ -26,17 +26,53 @@ export default function FinancialYearPage() {
   const [editingFy, setEditingFy] = useState(null);
   const [deleteTargetId, setDeleteTargetId] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState('label-desc');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 
-  const filteredYears = financialYears.filter(
-    (fy) =>
-      fy.label.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      fy.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      fy.status.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredYears = financialYears
+    .filter((fy) => {
+      const q = searchTerm.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        (fy.label || '').toLowerCase().includes(q) ||
+        (fy.description || '').toLowerCase().includes(q) ||
+        (fy.status || '').toLowerCase().includes(q);
+      const matchesStatus = statusFilter === 'ALL' || fy.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'label-asc') return String(a.label || '').localeCompare(String(b.label || ''));
+      if (sortBy === 'status-asc') return String(a.status || '').localeCompare(String(b.status || ''));
+      return String(b.label || '').localeCompare(String(a.label || ''));
+    });
 
-  const activeFyRecord = financialYears.find((f) => f.label === activeFY) || financialYears[0];
-  const activeFyWorkOrders = workOrders.filter((w) => w.financialYear === activeFY);
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter, sortBy]);
+
+  useEffect(() => {
+    const totalPages = Math.max(1, Math.ceil(filteredYears.length / pageSize));
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [filteredYears.length, pageSize, currentPage]);
+
+  const paginatedYears = filteredYears.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+  const hasActiveFilters = searchTerm.trim() !== '' || statusFilter !== 'ALL' || sortBy !== 'label-desc';
+  const handleResetFilters = () => {
+    setSearchTerm('');
+    setStatusFilter('ALL');
+    setSortBy('label-desc');
+    setCurrentPage(1);
+  };
+
+  const activeFyRecord = financialYears.find((f) => f.label === activeFY || f.isCurrent) || null;
+  const effectiveActiveLabel = activeFyRecord?.label || activeFY || '';
+  const activeFyWorkOrders = effectiveActiveLabel
+    ? workOrders.filter((w) => w.financialYear === effectiveActiveLabel)
+    : [];
   const activeFyBudgetTotal = activeFyWorkOrders.reduce(
     (sum, w) => sum + (Number(w.workOrderAmount) || 0),
     0
@@ -82,7 +118,7 @@ export default function FinancialYearPage() {
 
   const handleSave = (formData) => {
     if (editingFy) {
-      updateFinancialYear(editingFy.id, formData);
+      updateFinancialYear(editingFy.id || editingFy._id, formData);
     } else {
       addFinancialYear(formData);
     }
@@ -150,58 +186,102 @@ export default function FinancialYearPage() {
       header: 'Actions',
       key: 'actions',
       align: 'right',
-      render: (_, row) => (
-        <div className="flex items-center justify-end gap-1">
-          {row.label !== activeFY && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setActiveFY(row.label)}
-              title="Set as active operating financial year"
+      render: (_, row) => {
+        const rowId = row.id || row._id;
+        const isCurrentCycle = row.label === activeFY || row.isCurrent || row.status === 'Active';
+        const linkedCount = workOrders.filter((w) => w.financialYear === row.label).length;
+        const deleteBlocked = isCurrentCycle || linkedCount > 0;
+        const deleteTitle = isCurrentCycle
+          ? 'Active FY cannot be deleted'
+          : linkedCount > 0
+            ? `Cannot delete FY with ${linkedCount} linked Work Order(s)`
+            : 'Delete Financial Year';
+
+        return (
+          <div className="flex items-center justify-end gap-1">
+            {row.label !== activeFY && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setActiveFY(row.label)}
+                title="Set as active operating financial year"
+              >
+                Activate
+              </Button>
+            )}
+            <button
+              type="button"
+              onClick={() => handleEdit(row)}
+              className="p-1.5 rounded text-ink-muted hover:text-cobalt-700 hover:bg-surface-subtle transition-colors"
+              title="Edit Financial Year"
             >
-              Activate
-            </Button>
-          )}
-          <button
-            type="button"
-            onClick={() => handleEdit(row)}
-            className="p-1.5 rounded text-ink-muted hover:text-cobalt-700 hover:bg-surface-subtle transition-colors"
-            title="Edit Financial Year"
-          >
-            <Edit2 className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setDeleteTargetId(row.id)}
-            disabled={row.label === activeFY}
-            className={`p-1.5 rounded transition-colors ${
-              row.label === activeFY
-                ? 'text-ink-faint cursor-not-allowed'
-                : 'text-ink-muted hover:text-[#A61B1B] hover:bg-[#FDF0F0]'
-            }`}
-            title={row.label === activeFY ? 'Active FY cannot be deleted' : 'Delete Financial Year'}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      ),
+              <Edit2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleteTargetId(rowId)}
+              disabled={deleteBlocked}
+              className={`p-1.5 rounded transition-colors ${
+                deleteBlocked
+                  ? 'text-ink-faint cursor-not-allowed'
+                  : 'text-ink-muted hover:text-[#A61B1B] hover:bg-[#FDF0F0]'
+              }`}
+              title={deleteTitle}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        );
+      },
     },
   ];
 
   const tableToolbar = (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-      <div className="relative w-full sm:w-64">
-        <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-muted" />
-        <input
-          type="text"
-          placeholder="Search cycle or notes..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface focus:outline-none focus:border-cobalt-700"
-        />
+      <div className="flex flex-wrap items-center gap-2 flex-1">
+        <div className="relative w-full sm:w-56">
+          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-muted" />
+          <input
+            type="text"
+            placeholder="Search cycle or notes..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface focus:outline-none focus:border-cobalt-700"
+          />
+        </div>
+
+        <select
+          aria-label="Filter by status"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="px-2.5 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface focus:outline-none focus:border-cobalt-700 text-ink"
+        >
+          <option value="ALL">All Statuses</option>
+          <option value="Active">Active</option>
+          <option value="Upcoming">Upcoming</option>
+          <option value="Closed">Closed</option>
+        </select>
+
+        <select
+          aria-label="Sort financial years"
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}
+          className="px-2.5 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface focus:outline-none focus:border-cobalt-700 text-ink"
+        >
+          <option value="label-desc">Cycle: Newest first</option>
+          <option value="label-asc">Cycle: Oldest first</option>
+          <option value="status-asc">Status A-Z</option>
+        </select>
+
+        {hasActiveFilters && (
+          <Button variant="ghost" size="sm" icon={RotateCcw} onClick={handleResetFilters}>
+            Reset
+          </Button>
+        )}
       </div>
-      <span className="text-xs font-mono tabular-nums text-ink-muted">
-        {filteredYears.length} configured cycle(s)
+
+      <span className="text-xs font-mono tabular-nums text-ink-muted shrink-0">
+        {filteredYears.length} cycle(s)
       </span>
     </div>
   );
@@ -298,11 +378,20 @@ export default function FinancialYearPage() {
           <DataTable
             toolbar={tableToolbar}
             columns={columns}
-            data={filteredYears}
+            data={paginatedYears}
+            currentPage={currentPage}
+            totalItems={filteredYears.length}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
             emptyTitle="No Financial Years Found"
-            emptyDescription="No fiscal cycle matched your search criteria."
-            emptyActionLabel="Add Fiscal Cycle"
-            onEmptyAction={handleCreateNew}
+            emptyDescription={
+              hasActiveFilters
+                ? 'No fiscal cycle matched your active search or status filter.'
+                : 'No fiscal cycles configured yet.'
+            }
+            emptyActionLabel={hasActiveFilters ? 'Reset Filters' : 'Add Fiscal Cycle'}
+            onEmptyAction={hasActiveFilters ? handleResetFilters : handleCreateNew}
           />
         </div>
       </div>
@@ -330,7 +419,7 @@ export default function FinancialYearPage() {
         onClose={() => setDeleteTargetId(null)}
         onConfirm={confirmDelete}
         title="Delete Financial Year?"
-        message="Are you sure you want to delete this financial year? Associated works will remain intact."
+        message="Are you sure you want to delete this financial year? Active cycles or years linked to Work Orders are protected from deletion."
         confirmText="Delete Fiscal Cycle"
       />
     </div>

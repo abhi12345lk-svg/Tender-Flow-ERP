@@ -8,6 +8,7 @@ import {
   setActiveFinancialYear,
 } from '../controllers/financialYearController.js';
 import { validate } from '../middleware/validate.js';
+import { requireRole } from '../middleware/auth.js';
 import {
   financialYearCreateSchema,
   financialYearUpdateSchema,
@@ -17,10 +18,10 @@ const router = express.Router();
 
 router.get('/', getFinancialYears);
 router.get('/:id', getFinancialYearById);
-router.post('/', validate(financialYearCreateSchema), createFinancialYear);
-router.put('/:id', validate(financialYearUpdateSchema), updateFinancialYear);
-router.patch('/:id', validate(financialYearUpdateSchema), updateFinancialYear);
-router.delete('/:id', deleteFinancialYear);
-router.patch('/:id/set-active', setActiveFinancialYear);
+router.post('/', requireRole('Admin', 'Executive Engineer'), validate(financialYearCreateSchema), createFinancialYear);
+router.put('/:id', requireRole('Admin', 'Executive Engineer'), validate(financialYearUpdateSchema), updateFinancialYear);
+router.patch('/:id', requireRole('Admin', 'Executive Engineer'), validate(financialYearUpdateSchema), updateFinancialYear);
+router.delete('/:id', requireRole('Admin'), deleteFinancialYear);
+router.patch('/:id/set-active', requireRole('Admin', 'Executive Engineer'), setActiveFinancialYear);
 
 export default router;

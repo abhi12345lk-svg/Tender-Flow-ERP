@@ -30,6 +30,7 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
   const [errors, setErrors] = useState({});
 
   useEffect(() => {
+    const activeSubs = subdivisions.filter((s) => s.status === 'Active');
     if (editingWorkOrder) {
       setFormData({
         tenderNumber: editingWorkOrder.tenderNumber || '',
@@ -42,7 +43,7 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
         status: editingWorkOrder.status || 'Issued',
         emdAmount: editingWorkOrder.emdAmount ?? '',
         sdAmount: editingWorkOrder.sdAmount ?? '',
-        financialYear: editingWorkOrder.financialYear || activeFY,
+        financialYear: editingWorkOrder.financialYear || activeFY || '',
         subdivisionId: editingWorkOrder.subdivisionId || '',
         subdivisionName: editingWorkOrder.subdivisionName || '',
         title: editingWorkOrder.title || '',
@@ -50,6 +51,7 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
         stipulatedDateOfCompletion: editingWorkOrder.stipulatedDateOfCompletion || '',
       });
     } else {
+      const defaultSub = activeSubs[0] || subdivisions[0] || null;
       setFormData({
         tenderNumber: '',
         workOrderNumber: '',
@@ -62,15 +64,22 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
         emdAmount: '',
         sdAmount: '',
         financialYear: activeFY || financialYears[0]?.label || '',
-        subdivisionId: subdivisions[0]?.id || '',
-        subdivisionName: subdivisions[0]?.name || '',
+        subdivisionId: defaultSub?.id || defaultSub?._id || '',
+        subdivisionName: defaultSub?.name || '',
         title: '',
         contractorName: '',
         stipulatedDateOfCompletion: '',
       });
     }
     setErrors({});
-  }, [editingWorkOrder, isOpen, activeFY, subdivisions]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingWorkOrder, isOpen]);
+
+  const selectableSubdivisions = subdivisions.filter(
+    (s) =>
+      s.status === 'Active' ||
+      (editingWorkOrder && (s.id === formData.subdivisionId || s._id === formData.subdivisionId))
+  );
 
   const handleSubdivisionChange = (e) => {
     const subId = e.target.value;
@@ -107,8 +116,24 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
       errs.workOrderDate = 'Work Order Date is required';
     }
 
+    if (
+      formData.workOrderDate &&
+      formData.stipulatedDateOfCompletion &&
+      new Date(formData.stipulatedDateOfCompletion) < new Date(formData.workOrderDate)
+    ) {
+      errs.stipulatedDateOfCompletion = 'Completion date cannot be earlier than Work Order Date';
+    }
+
     if (formData.workOrderAmount === '' || isNaN(Number(formData.workOrderAmount)) || Number(formData.workOrderAmount) < 0) {
       errs.workOrderAmount = 'Please enter a valid Work Order Amount';
+    }
+
+    if (formData.emdAmount !== '' && (isNaN(Number(formData.emdAmount)) || Number(formData.emdAmount) < 0)) {
+      errs.emdAmount = 'EMD Amount cannot be negative';
+    }
+
+    if (formData.sdAmount !== '' && (isNaN(Number(formData.sdAmount)) || Number(formData.sdAmount) < 0)) {
+      errs.sdAmount = 'SD Amount cannot be negative';
     }
 
     if (!formData.financialYear) {
@@ -261,6 +286,7 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
             placeholder="0.00"
             value={formData.emdAmount}
             onChange={(e) => setFormData({ ...formData, emdAmount: e.target.value })}
+            error={errors.emdAmount}
           />
         </div>
 
@@ -275,6 +301,7 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
             placeholder="0.00"
             value={formData.sdAmount}
             onChange={(e) => setFormData({ ...formData, sdAmount: e.target.value })}
+            error={errors.sdAmount}
             helperText="Security Deposit amount"
           />
 
@@ -312,9 +339,9 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
             name="subdivisionId"
             value={formData.subdivisionId}
             onChange={handleSubdivisionChange}
-            options={subdivisions.map((s) => ({
-              value: s.id,
-              label: s.name,
+            options={selectableSubdivisions.map((s) => ({
+              value: s.id || s._id,
+              label: s.status === 'Active' ? s.name : `${s.name} (Inactive)`,
             }))}
             placeholder="Select Business Unit"
           />
@@ -326,6 +353,7 @@ export default function WorkOrderModal({ isOpen, onClose, onSave, editingWorkOrd
           type="date"
           value={formData.stipulatedDateOfCompletion}
           onChange={(e) => setFormData({ ...formData, stipulatedDateOfCompletion: e.target.value })}
+          error={errors.stipulatedDateOfCompletion}
           helperText="Target handover date as per contract terms"
         />
       </form>

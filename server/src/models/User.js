@@ -29,7 +29,7 @@ const userSchema = new mongoose.Schema(
     },
     department: {
       type: String,
-      default: 'Public Works Department',
+      default: 'Operations & Contract Management',
       trim: true,
     },
     isActive: {

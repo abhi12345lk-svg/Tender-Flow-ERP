@@ -114,7 +114,18 @@ export const updateAgreement = async (req, res, next) => {
       }
     }
 
-    const agreement = await Agreement.findByIdAndUpdate(req.params.id, req.body, {
+    const payload = { ...req.body };
+    if (payload.workOrder) {
+      const wo = await WorkOrder.findById(payload.workOrder);
+      if (!wo) {
+        return errorResponse(res, 'Specified Work Order does not exist.', 400, 'InvalidWorkOrder');
+      }
+      payload.workOrderNumber = wo.workOrderNumber;
+      payload.tenderNumber = wo.tenderNumber;
+      payload.contractorName = wo.contractorName;
+    }
+
+    const agreement = await Agreement.findByIdAndUpdate(req.params.id, payload, {
       new: true,
       runValidators: true,
     }).populate('workOrder', 'workOrderNumber tenderNumber');

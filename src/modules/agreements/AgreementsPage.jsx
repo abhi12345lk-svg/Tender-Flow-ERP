@@ -24,33 +24,57 @@ import { generateAgreementDocx, exportAgreementsExcel } from '../../services/exp
 const TEMPLATE_OPTIONS = [
   { id: 'ALL', label: 'All Contract Forms', sub: 'Complete agreements register' },
   {
-    id: 'EPC Turnkey Infrastructure Contract Template',
+    id: 'Form F-2 (Lump Sum Contract)',
+    label: 'Form F-2 (Lump Sum)',
+    sub: 'Fixed price lump-sum contracts',
+    aliases: ['Lump Sum Commercial Contract Agreement', 'Form F-2'],
+  },
+  {
+    id: 'Form B-1 (Item Rate Contract)',
+    label: 'Form B-1 (Item Rate)',
+    sub: 'Schedule of Rates item contracts',
+    aliases: ['Standard Item Rate Agreement Form', 'Form B-1'],
+  },
+  {
+    id: 'EPC Turnkey Infrastructure Contract',
     label: 'EPC Turnkey',
     sub: 'Engineering, Procurement & Construction',
-  },
-  {
-    id: 'Standard Item Rate Agreement Form',
-    label: 'Item Rate Form',
-    sub: 'Schedule of Rates contracts',
-  },
-  {
-    id: 'Lump Sum Commercial Contract Agreement',
-    label: 'Lump Sum Contract',
-    sub: 'Fixed price commercial contracts',
+    aliases: ['EPC Turnkey Infrastructure Contract Template'],
   },
   {
     id: 'Minor Repair & Maintenance Agreement',
     label: 'Maintenance Form',
     sub: 'Periodic repair & SLA agreements',
+    aliases: ['Minor Maintenance Agreement'],
   },
 ];
 
+function matchesTemplateOption(option, templateType) {
+  if (!option || option.id === 'ALL') return true;
+  if (templateType === option.id) return true;
+  return Array.isArray(option.aliases) && option.aliases.includes(templateType);
+}
+
 export default function AgreementsPage() {
   const location = useLocation();
-  const { agreements, addAgreement, updateAgreement, deleteAgreement, workOrders, addToast } = useApp();
+  const {
+    agreements,
+    addAgreement,
+    updateAgreement,
+    deleteAgreement,
+    workOrders,
+    financialYears,
+    activeFY,
+    addToast,
+  } = useApp();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [templateFilter, setTemplateFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [fyFilter, setFyFilter] = useState(activeFY || 'ALL');
+  const [sortBy, setSortBy] = useState('date-desc');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingAgreement, setEditingAgreement] = useState(null);
@@ -58,6 +82,13 @@ export default function AgreementsPage() {
   const [previewAgreement, setPreviewAgreement] = useState(null);
   const [deleteTargetId, setDeleteTargetId] = useState(null);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (activeFY) {
+      setFyFilter(activeFY);
+      setCurrentPage(1);
+    }
+  }, [activeFY]);
 
   useEffect(() => {
     const targetWoId = location.state?.createForWorkOrderId;
@@ -68,21 +99,75 @@ export default function AgreementsPage() {
     }
   }, [location.state, workOrders.length]);
 
-  const filteredAgreements = agreements.filter((agr) => {
-    const q = searchTerm.toLowerCase();
-    const matchesSearch =
-      !q ||
-      agr.agreementNumber?.toLowerCase().includes(q) ||
-      agr.workOrderNumber?.toLowerCase().includes(q) ||
-      agr.contractorName?.toLowerCase().includes(q) ||
-      agr.templateType?.toLowerCase().includes(q);
-
-    const matchesTemplate = templateFilter === 'ALL' || agr.templateType === templateFilter;
-    return matchesSearch && matchesTemplate;
+  const woLookup = new Map();
+  workOrders.forEach((wo) => {
+    if (wo.id) woLookup.set(wo.id, wo);
+    if (wo._id) woLookup.set(wo._id, wo);
   });
 
-  const activeCount = agreements.filter((a) => a.status === 'Active' || a.status === 'Executed').length;
-  const totalStampDuty = agreements.reduce((sum, a) => sum + (Number(a.stampDutyAmount) || 0), 0);
+  const activeTemplateOption = TEMPLATE_OPTIONS.find((opt) => opt.id === templateFilter);
+
+  const filteredAgreements = agreements
+    .filter((agr) => {
+      const parentWo = woLookup.get(agr.workOrderId);
+      const effectiveContractor = parentWo?.contractorName || agr.contractorName || '';
+      const effectiveWoNumber = parentWo?.workOrderNumber || agr.workOrderNumber || '';
+      const effectiveFy = parentWo?.financialYear || agr.financialYear || '';
+
+      const q = searchTerm.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        agr.agreementNumber?.toLowerCase().includes(q) ||
+        effectiveWoNumber.toLowerCase().includes(q) ||
+        effectiveContractor.toLowerCase().includes(q) ||
+        agr.templateType?.toLowerCase().includes(q) ||
+        agr.stampDutyNumber?.toLowerCase().includes(q);
+
+      const matchesTemplate = matchesTemplateOption(activeTemplateOption, agr.templateType);
+      const matchesStatus = statusFilter === 'ALL' || agr.status === statusFilter;
+      const matchesFy = fyFilter === 'ALL' || effectiveFy === fyFilter;
+
+      return matchesSearch && matchesTemplate && matchesStatus && matchesFy;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'date-asc') return String(a.agreementDate || '').localeCompare(String(b.agreementDate || ''));
+      if (sortBy === 'stamp-desc') return (Number(b.stampDutyAmount) || 0) - (Number(a.stampDutyAmount) || 0);
+      if (sortBy === 'agr-asc') return String(a.agreementNumber || '').localeCompare(String(b.agreementNumber || ''));
+      return String(b.agreementDate || '').localeCompare(String(a.agreementDate || ''));
+    });
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, templateFilter, statusFilter, fyFilter, sortBy]);
+
+  useEffect(() => {
+    const totalPages = Math.max(1, Math.ceil(filteredAgreements.length / pageSize));
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [filteredAgreements.length, pageSize, currentPage]);
+
+  const paginatedAgreements = filteredAgreements.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
+
+  const hasActiveFilters =
+    searchTerm.trim() !== '' ||
+    templateFilter !== 'ALL' ||
+    statusFilter !== 'ALL' ||
+    fyFilter !== 'ALL' ||
+    sortBy !== 'date-desc';
+
+  const handleResetFilters = () => {
+    setSearchTerm('');
+    setTemplateFilter('ALL');
+    setStatusFilter('ALL');
+    setFyFilter('ALL');
+    setSortBy('date-desc');
+    setCurrentPage(1);
+  };
+
+  const activeCount = filteredAgreements.filter((a) => a.status === 'Active' || a.status === 'Executed').length;
+  const totalStampDuty = filteredAgreements.reduce((sum, a) => sum + (Number(a.stampDutyAmount) || 0), 0);
 
   const handleCreateNew = () => {
     if (workOrders.length === 0) {
@@ -104,7 +189,7 @@ export default function AgreementsPage() {
 
   const handleSave = (data) => {
     if (editingAgreement) {
-      updateAgreement(editingAgreement.id, data);
+      updateAgreement(editingAgreement.id || editingAgreement._id, data);
     } else {
       addAgreement(data);
     }
@@ -174,16 +259,22 @@ export default function AgreementsPage() {
     {
       header: 'Work Order & Contractor',
       key: 'workOrderNumber',
-      render: (val, row) => (
-        <div className="min-w-0 max-w-[230px]">
-          <span className="font-medium text-ink text-[12.5px] block truncate" title={row.contractorName}>
-            {row.contractorName}
-          </span>
-          <span className="text-[11px] text-ink-muted font-mono block">
-            {val} &middot; TN: {row.tenderNumber}
-          </span>
-        </div>
-      ),
+      render: (val, row) => {
+        const parentWo = woLookup.get(row.workOrderId);
+        const contractor = parentWo?.contractorName || row.contractorName || '—';
+        const woNum = parentWo?.workOrderNumber || val || '—';
+        const tenderNo = parentWo?.tenderNumber || row.tenderNumber || '—';
+        return (
+          <div className="min-w-0 max-w-[230px]">
+            <span className="font-medium text-ink text-[12.5px] block truncate" title={contractor}>
+              {contractor}
+            </span>
+            <span className="text-[11px] text-ink-muted font-mono block">
+              {woNum} &middot; TN: {tenderNo}
+            </span>
+          </div>
+        );
+      },
     },
     {
       header: 'Contract Form',
@@ -247,7 +338,7 @@ export default function AgreementsPage() {
           </button>
           <button
             type="button"
-            onClick={() => setDeleteTargetId(row.id)}
+            onClick={() => setDeleteTargetId(row.id || row._id)}
             className="p-1.5 rounded text-ink-muted hover:text-[#A61B1B] hover:bg-[#FDF0F0] transition-colors"
             title="Delete Agreement"
           >
@@ -259,35 +350,72 @@ export default function AgreementsPage() {
   ];
 
   const tableToolbar = (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-      <div className="relative w-full sm:w-72">
-        <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-muted" />
-        <input
-          type="text"
-          placeholder="Search agreement #, work order, contractor..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface focus:outline-none focus:border-cobalt-700"
-        />
-      </div>
+    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+      <div className="flex flex-wrap items-center gap-2 flex-1">
+        <div className="relative w-full sm:w-64">
+          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-muted" />
+          <input
+            type="text"
+            placeholder="Search agreement #, work order, contractor..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface focus:outline-none focus:border-cobalt-700"
+          />
+        </div>
 
-      <div className="flex items-center gap-3 text-xs text-ink-muted">
-        <span className="font-mono tabular-nums">
-          {filteredAgreements.length} of {agreements.length} shown
-        </span>
-        {(searchTerm || templateFilter !== 'ALL') && (
+        <select
+          aria-label="Filter by status"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="px-2.5 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface text-ink-secondary focus:outline-none focus:border-cobalt-700 cursor-pointer"
+        >
+          <option value="ALL">All Statuses</option>
+          <option value="Active">Active</option>
+          <option value="Draft">Draft</option>
+          <option value="Executed">Executed</option>
+          <option value="Closed">Closed</option>
+        </select>
+
+        <select
+          aria-label="Filter by financial year"
+          value={fyFilter}
+          onChange={(e) => setFyFilter(e.target.value)}
+          className="px-2.5 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface text-ink-secondary focus:outline-none focus:border-cobalt-700 cursor-pointer"
+        >
+          <option value="ALL">All Years</option>
+          {financialYears.map((fy) => (
+            <option key={fy.id || fy._id} value={fy.label}>
+              FY {fy.label}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Sort agreements"
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}
+          className="px-2.5 py-1.5 text-xs rounded-md border border-hairline-strong bg-surface text-ink-secondary focus:outline-none focus:border-cobalt-700 cursor-pointer"
+        >
+          <option value="date-desc">Newest Date</option>
+          <option value="date-asc">Oldest Date</option>
+          <option value="stamp-desc">Highest Stamp Duty</option>
+          <option value="agr-asc">Agreement# A-Z</option>
+        </select>
+
+        {hasActiveFilters && (
           <button
             type="button"
-            onClick={() => {
-              setSearchTerm('');
-              setTemplateFilter('ALL');
-            }}
-            className="text-cobalt-700 hover:underline font-medium"
+            onClick={handleResetFilters}
+            className="text-xs font-medium text-cobalt-700 hover:underline px-1.5 whitespace-nowrap"
           >
             Reset
           </button>
         )}
       </div>
+
+      <span className="font-mono text-xs tabular-nums text-ink-muted shrink-0">
+        {filteredAgreements.length} of {agreements.length} shown
+      </span>
     </div>
   );
 
@@ -302,7 +430,7 @@ export default function AgreementsPage() {
                 Contract Agreements
               </h1>
               <p className="text-[13px] text-ink-secondary mt-1 max-w-xl leading-relaxed">
-                Bind sanctioned Work Orders to legal templates, record SHCIL e-stamp references, and generate Word or A4 print deeds.
+                Bind sanctioned Work Orders to legal templates, record e-stamp duty references, and generate Word or A4 print deeds.
               </p>
             </div>
           </div>
@@ -325,7 +453,7 @@ export default function AgreementsPage() {
               <span className="text-[11px] text-ink-muted block">Executed / Active</span>
               <span className="font-mono text-lg font-semibold tabular-nums text-ink">
                 {activeCount}{' '}
-                <span className="text-xs font-normal text-ink-muted">/ {agreements.length}</span>
+                <span className="text-xs font-normal text-ink-muted">/ {filteredAgreements.length}</span>
               </span>
             </div>
             <div className="sm:border-l sm:border-hairline sm:pl-8">
@@ -351,7 +479,7 @@ export default function AgreementsPage() {
               const count =
                 tpl.id === 'ALL'
                   ? agreements.length
-                  : agreements.filter((a) => a.templateType === tpl.id).length;
+                  : agreements.filter((a) => matchesTemplateOption(tpl, a.templateType)).length;
               return (
                 <button
                   key={tpl.id}
@@ -389,11 +517,16 @@ export default function AgreementsPage() {
       <DataTable
         toolbar={tableToolbar}
         columns={columns}
-        data={filteredAgreements}
+        data={paginatedAgreements}
+        currentPage={currentPage}
+        totalItems={filteredAgreements.length}
+        pageSize={pageSize}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={setPageSize}
         emptyTitle="No Agreements Found"
         emptyDescription="No contract agreements have been executed yet or none match your filter."
-        emptyActionLabel="New Agreement"
-        onEmptyAction={handleCreateNew}
+        emptyActionLabel={hasActiveFilters ? 'Reset Filters' : 'New Agreement'}
+        onEmptyAction={hasActiveFilters ? handleResetFilters : handleCreateNew}
       />
 
       <AgreementModal
@@ -416,7 +549,7 @@ export default function AgreementsPage() {
       <PrintableReportModal
         isOpen={isReportModalOpen}
         onClose={() => setIsReportModalOpen(false)}
-        title="Official Contract Agreements Register Report"
+        title="Contract Agreements Master Register"
         subtitle="Commercial Infrastructure Project & Contract Operations"
         reportType="agreements"
         data={filteredAgreements}
